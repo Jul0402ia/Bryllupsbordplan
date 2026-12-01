@@ -5,7 +5,7 @@
 <header class="site-header">
     <div class="page-width header-inner">
         <div class="brand">
-            <span class="brand-flower"><Icon Name="flower" Size="30" /></span>
+            <span class="brand-flower"><Icon Name="flower" Size="23" /></span>
             <span>Bryllupsbordplan</span>
         </div>
         <div class="save-status @(_saveFailed ? "save-error" : "")" role="status">
@@ -30,7 +30,7 @@
 
 <main class="page-width main">
     <div class="page-intro">
-        <h1>Din bordplan</h1>
+        <h1>Din <em>bordplan</em></h1>
         <p>Indret lokalet, og træk gæsterne hen til deres pladser.</p>
     </div>
 
@@ -45,34 +45,34 @@
 
     <section class="overview" aria-label="Overblik over bordplanen">
         <div class="stat-card">
-            <span class="stat-icon stat-rose"><Icon Name="users" /></span>
+            <span class="stat-icon"><Icon Name="users" /></span>
             <div class="stat-copy">
-                <span>Gæster</span>
                 <strong data-stat="guests">@_plan.Statistics.Guests</strong>
+                <span class="stat-label">Gæster</span>
                 <span class="stat-details">@_plan.Statistics.Placed placeret · @_plan.Statistics.Unplaced mangler</span>
             </div>
         </div>
         <div class="stat-card">
-            <span class="stat-icon stat-honey"><Icon Name="table" /></span>
+            <span class="stat-icon"><Icon Name="table" /></span>
             <div class="stat-copy">
-                <span>Borde</span>
                 <strong data-stat="tables">@_plan.Statistics.Tables</strong>
+                <span class="stat-label">Borde</span>
                 <span class="stat-details">Ud af @SeatingPlan.MaxTables mulige</span>
             </div>
         </div>
         <div class="stat-card">
-            <span class="stat-icon stat-lilac"><Icon Name="grid" /></span>
+            <span class="stat-icon"><Icon Name="grid" /></span>
             <div class="stat-copy">
-                <span>Siddepladser</span>
                 <strong data-stat="seats">@_plan.Statistics.Seats</strong>
+                <span class="stat-label">Siddepladser</span>
                 <span class="stat-details">@_plan.Statistics.Placed optaget</span>
             </div>
         </div>
         <div class="stat-card">
-            <span class="stat-icon stat-sage"><Icon Name="chair" /></span>
+            <span class="stat-icon"><Icon Name="chair" /></span>
             <div class="stat-copy">
-                <span>Ledige stole</span>
                 <strong data-stat="available">@_plan.Statistics.Available</strong>
+                <span class="stat-label">Ledige stole</span>
             </div>
         </div>
     </section>
@@ -82,19 +82,20 @@
             <section class="panel room-panel" aria-labelledby="room-heading">
                 <div class="panel-heading">
                     <div class="panel-title">
-                        <span class="panel-icon room-icon"><Icon Name="grid" Size="21" /></span>
+                        <span class="panel-icon"><Icon Name="grid" Size="21" /></span>
                         <div>
                             <h2 id="room-heading">Lokalet</h2>
-                            <p>Klik på et bord for at se dets handlinger. Træk bordkanterne sammen for at koble dem.</p>
+                            <p>Klik på et bord for handlinger. Træk bordkanter sammen for at koble dem.</p>
                         </div>
                     </div>
                     <div class="room-actions">
+                        <RoomFloorPicker Floor="_plan.Floor" FloorChanged="ChangeFloorAsync" Disabled="Disabled" />
                         <button class="button button-primary" type="button" disabled="@Disabled" @onclick="OpenNewTable">
                             <Icon Name="plus" Size="19" /> Tilføj bord
                         </button>
                     </div>
                 </div>
-                <RoomBoard Groups="_plan.Groups" Disabled="Disabled" SelectedGuestId="_selectedGuestId"
+                <RoomBoard Groups="_plan.Groups" Floor="_plan.Floor" Disabled="Disabled" SelectedGuestId="_selectedGuestId"
                            EditTable="OpenEditTable" DeleteTable="OpenDeleteTable" RotateTable="RotateTableAsync"
                            SplitConnection="SplitTablesAsync" PickSeat="PickSeatAsync" />
                 <div class="room-footer">
@@ -129,7 +130,7 @@
             <section class="panel table-panel" aria-labelledby="table-heading">
                 <div class="panel-heading">
                     <div class="panel-title">
-                        <span class="panel-icon table-icon"><Icon Name="table" Size="21" /></span>
+                        <span class="panel-icon"><Icon Name="table" Size="21" /></span>
                         <h2 id="table-heading">Borde</h2>
                     </div>
                     <span class="counter">@_plan.Tables.Count / @SeatingPlan.MaxTables</span>
@@ -169,7 +170,7 @@
         <aside class="panel guest-panel" aria-labelledby="guest-heading">
             <div class="panel-heading">
                 <div class="panel-title">
-                    <span class="panel-icon guest-icon"><Icon Name="users" Size="21" /></span>
+                    <span class="panel-icon"><Icon Name="users" Size="21" /></span>
                     <h2 id="guest-heading">Gæster</h2>
                 </div>
                 <span class="counter">@_plan.Guests.Count</span>

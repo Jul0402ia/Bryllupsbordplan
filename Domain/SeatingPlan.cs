@@ -1,7 +1,7 @@
 namespace Bryllupsbordplan.Domain;
 
 public sealed class SeatingPlan(
-    IEnumerable<PlanTable> tables, IEnumerable<Guest> guests, IEnumerable<TableLink>? links = null)
+    IEnumerable<PlanTable> tables, IEnumerable<Guest> guests, IEnumerable<TableLink>? links = null, PlanRoom? room = null)
 {
     public const int MaxTables = 20;
     public const int MaxSeatsPerTable = 20;
@@ -9,10 +9,14 @@ public sealed class SeatingPlan(
     private readonly List<PlanTable> _tables = [.. tables];
     private readonly List<Guest> _guests = [.. guests];
     private readonly List<TableLink> _links = [.. links ?? []];
+    private readonly PlanRoom _room = room ?? new();
 
     public IReadOnlyList<PlanTable> Tables => _tables;
     public IReadOnlyList<Guest> Guests => _guests;
     public IReadOnlyList<TableLink> Links => _links;
+    public RoomFloor Floor => _room.Floor;
+
+    public void ChangeRoomFloor(RoomFloor floor) => _room.ChangeFloor(floor);
 
     public void AddTable(string rawName, TableShape shape, int capacity, string? color = null, TableSize? size = null,
         int seatSpacingCm = RoomGeometry.MinimumSeatSpacingCm)

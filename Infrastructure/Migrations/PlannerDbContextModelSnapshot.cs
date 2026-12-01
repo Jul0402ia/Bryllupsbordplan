@@ -50,6 +50,29 @@ namespace Bryllupsbordplan.Infrastructure.Migrations
                     b.ToTable("Guests");
                 });
 
+            modelBuilder.Entity("Bryllupsbordplan.Domain.PlanRoom", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Floor")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("RoomSettings", null, t =>
+                        {
+                            t.HasCheckConstraint("SingleRoom", "Id = 1");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Floor = 0
+                        });
+                });
+
             modelBuilder.Entity("Bryllupsbordplan.Domain.PlanTable", b =>
                 {
                     b.Property<Guid>("Id")

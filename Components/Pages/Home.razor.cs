@@ -130,6 +130,12 @@ public partial class Home : IAsyncDisposable
         }
     }
 
+    private async Task ChangeFloorAsync(RoomFloor floor)
+    {
+        if (floor != _plan.Floor)
+            await ApplyAsync(() => Plans.ChangeRoomFloorAsync(floor), ShowNotice);
+    }
+
     private async Task AddGuestAsync()
     {
         _guestFormError = null;
