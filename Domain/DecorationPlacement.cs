@@ -9,6 +9,8 @@ internal static class DecorationPlacement
         {
             DecorationKind.Buffet => new RoomPoint(1050, 265),
             DecorationKind.Stage => new RoomPoint(RoomGeometry.Width / 2.0, 112),
+            DecorationKind.Centerpiece => new RoomPoint(954, 126),
+            DecorationKind.FlowerArch => new RoomPoint(RoomGeometry.Width / 2.0, 665),
             _ => new RoomPoint(92, 250)
         };
 

@@ -9,7 +9,7 @@ namespace Bryllupsbordplan.Components.Pages;
 
 public partial class Home : IAsyncDisposable
 {
-    private enum DialogKind { None, AddTable, EditTable, DeleteTable, JoinTables, AddDecoration, PickAppearance, EditGuest, DeleteGuest }
+    private enum DialogKind { None, AddTable, EditTable, DeleteTable, JoinTables, AddDecoration, EditDecorationSize, PickAppearance, EditGuest, DeleteGuest }
 
     [Inject] private PlanService Plans { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
@@ -92,6 +92,7 @@ public partial class Home : IAsyncDisposable
         DialogKind.DeleteTable => "Slet bordet?",
         DialogKind.JoinTables => _pendingJoin?.ReplacingNeighborId is null ? "Sæt borde sammen" : "Flyt samling",
         DialogKind.AddDecoration => "Tilføj dekoration",
+        DialogKind.EditDecorationSize => "Angiv størrelse på buffetbordet",
         DialogKind.PickAppearance => "Vælg en emoji",
         DialogKind.EditGuest => "Rediger gæst",
         DialogKind.DeleteGuest => "Slet gæsten?",
@@ -212,6 +213,7 @@ public partial class Home : IAsyncDisposable
         _dialog = DialogKind.None;
         _dialogTable = null;
         _dialogGuest = null;
+        _sizedDecorationId = null;
         _dialogError = null;
         _removedSeats.Clear();
         _pendingJoin = null;

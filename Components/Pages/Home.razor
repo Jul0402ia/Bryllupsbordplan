@@ -100,7 +100,7 @@
                     </div>
                 </div>
                 <RoomBoard Groups="_plan.Groups" Floor="_plan.Floor" Decorations="_plan.Decorations" Disabled="Disabled"
-                           RotateDecoration="RotateDecorationAsync" DeleteDecoration="DeleteDecorationAsync" SelectedGuestId="_selectedGuestId"
+                           RotateDecoration="RotateDecorationAsync" EditDecorationSize="OpenDecorationSize" DeleteDecoration="DeleteDecorationAsync" SelectedGuestId="_selectedGuestId"
                            EditTable="OpenEditTable" DeleteTable="OpenDeleteTable" RotateTable="RotateTableAsync"
                            SplitConnection="SplitTablesAsync" PickSeat="PickSeatAsync" />
                 <div class="room-footer">
@@ -279,6 +279,31 @@
             {
                 <p class="inline-error" role="alert">@_dialogError</p>
             }
+        }
+        else if (_dialog == DialogKind.EditDecorationSize)
+        {
+            <form class="editor" @onsubmit="SaveDecorationSizeAsync" @onsubmit:preventDefault novalidate>
+                <div class="table-measurements">
+                    <div>
+                        <label for="decoration-width">Bredde (cm)</label>
+                        <input id="decoration-width" type="number" min="@RoomDecoration.MinimumSideCm" step="1" inputmode="numeric"
+                               @bind="_draftDecorationWidth" @bind:event="oninput" autofocus />
+                    </div>
+                    <div>
+                        <label for="decoration-depth">Dybde (cm)</label>
+                        <input id="decoration-depth" type="number" min="@RoomDecoration.MinimumSideCm" step="1" inputmode="numeric"
+                               @bind="_draftDecorationDepth" @bind:event="oninput" />
+                    </div>
+                </div>
+                @if (_dialogError is not null)
+                {
+                    <p class="inline-error" role="alert">@_dialogError</p>
+                }
+                <div class="dialog-actions">
+                    <button type="button" class="button button-secondary" disabled="@_busy" @onclick="CloseDialog">Annuller</button>
+                    <button type="submit" class="button button-primary" disabled="@_busy">Gem størrelse</button>
+                </div>
+            </form>
         }
         else if (_dialog is DialogKind.AddTable or DialogKind.EditTable)
         {
