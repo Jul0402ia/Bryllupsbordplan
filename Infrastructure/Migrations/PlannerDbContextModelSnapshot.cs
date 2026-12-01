@@ -61,6 +61,9 @@ namespace Bryllupsbordplan.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("LengthCm")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -69,7 +72,13 @@ namespace Bryllupsbordplan.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("Rotation")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("Shape")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("WidthCm")
                         .HasColumnType("INTEGER");
 
                     b.Property<double>("X")
@@ -110,20 +119,19 @@ namespace Bryllupsbordplan.Infrastructure.Migrations
 
             modelBuilder.Entity("Bryllupsbordplan.Domain.TableLink", b =>
                 {
-                    b.Property<Guid>("LeftTableId")
+                    b.Property<Guid>("FirstTableId")
                         .HasColumnType("TEXT");
 
-                    b.Property<Guid>("RightTableId")
+                    b.Property<Guid>("SecondTableId")
                         .HasColumnType("TEXT");
 
-                    b.HasKey("LeftTableId");
+                    b.HasKey("FirstTableId", "SecondTableId");
 
-                    b.HasIndex("RightTableId")
-                        .IsUnique();
+                    b.HasIndex("SecondTableId");
 
-                    b.ToTable("TableLinks", null, t =>
+                    b.ToTable("TableConnections", null, t =>
                         {
-                            t.HasCheckConstraint("DifferentTables", "LeftTableId <> RightTableId");
+                            t.HasCheckConstraint("DifferentTables", "FirstTableId <> SecondTableId");
                         });
                 });
 
@@ -147,14 +155,14 @@ namespace Bryllupsbordplan.Infrastructure.Migrations
             modelBuilder.Entity("Bryllupsbordplan.Domain.TableLink", b =>
                 {
                     b.HasOne("Bryllupsbordplan.Domain.PlanTable", null)
-                        .WithOne()
-                        .HasForeignKey("Bryllupsbordplan.Domain.TableLink", "LeftTableId")
+                        .WithMany()
+                        .HasForeignKey("FirstTableId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.HasOne("Bryllupsbordplan.Domain.PlanTable", null)
-                        .WithOne()
-                        .HasForeignKey("Bryllupsbordplan.Domain.TableLink", "RightTableId")
+                        .WithMany()
+                        .HasForeignKey("SecondTableId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

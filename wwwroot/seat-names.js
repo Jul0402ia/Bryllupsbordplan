@@ -161,7 +161,7 @@ export function observeSeatNames(room, roomWidth, roomHeight) {
     const observer = new MutationObserver(schedule);
     observer.observe(room, {
         subtree: true, childList: true, characterData: true,
-        attributeFilter: ["data-x", "data-y", "data-half-width", "data-half-height"]
+        attributeFilter: ["data-x", "data-y", "data-half-width", "data-half-height", "data-rotation", "data-width", "data-height"]
     });
     document.fonts.ready.then(schedule);
     schedule();

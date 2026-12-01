@@ -1,4 +1,6 @@
 import { observeSeatNames } from "./seat-names.js";
+import { setupRoomZoom } from "./room-zoom.js";
+import { prepareTableSnap } from "./table-snap.js";
 
 const movementThreshold = 5;
 
@@ -16,6 +18,7 @@ export function initialize(workspace, server) {
     const room = workspace.querySelector("[data-room-space]");
     const roomWidth = Number(room.dataset.width);
     const roomHeight = Number(room.dataset.height);
+    const snapStatus = workspace.querySelector("[data-snap-status]");
     const stopObservingSeatNames = observeSeatNames(room, roomWidth, roomHeight);
     const listeners = new AbortController();
     const options = { signal: listeners.signal };
@@ -24,13 +27,7 @@ export function initialize(workspace, server) {
     let suppressClick = false;
     let clickTimer;
 
-    function updateRoomSize() {
-        viewport.style.setProperty("--room-scale", viewport.getBoundingClientRect().width / roomWidth);
-    }
-
-    const observer = new ResizeObserver(updateRoomSize);
-    observer.observe(viewport);
-    updateRoomSize();
+    const stopRoomZoom = setupRoomZoom(workspace, viewport, roomWidth, roomHeight, options);
 
     function fitPosition(table, x, y) {
         return {
@@ -48,6 +45,7 @@ export function initialize(workspace, server) {
             return;
 
         const table = source.closest("[data-table-group]");
+        const view = viewport.getBoundingClientRect();
         drag = {
             pointerId: event.pointerId,
             startX: event.clientX,
@@ -56,7 +54,8 @@ export function initialize(workspace, server) {
             table,
             source,
             started: false,
-            scale: viewport.getBoundingClientRect().width / roomWidth,
+            viewLeft: view.left,
+            viewTop: view.top,
             tableX: Number(table?.dataset.x),
             tableY: Number(table?.dataset.y)
         };
@@ -81,6 +80,7 @@ export function initialize(workspace, server) {
             drag.source.classList.add("drag-source");
         } else {
             drag.table.classList.add("dragging");
+            drag.findSnap = prepareTableSnap(room, drag.table);
         }
     }
 
@@ -129,13 +129,34 @@ export function initialize(workspace, server) {
             drag.ghost.style.transform = `translate(${event.clientX + 14}px, ${event.clientY + 13}px)`;
             highlight(getDropTarget(event));
         } else {
-            drag.position = fitPosition(drag.table, drag.tableX + x / drag.scale, drag.tableY + y / drag.scale);
-            showTablePosition(drag.table, drag.position);
+            const view = viewport.getBoundingClientRect();
+            const scale = view.width / roomWidth;
+            drag.position = fitPosition(drag.table,
+                drag.tableX + (x - (view.left - drag.viewLeft)) / scale,
+                drag.tableY + (y - (view.top - drag.viewTop)) / scale);
+            const snap = event.altKey ? null : drag.findSnap(drag.position, Math.min(36, 16 / scale));
+            updateSnap(snap);
+            showTablePosition(drag.table, snap?.groupPosition ?? drag.position);
         }
+    }
+
+    function updateSnap(snap) {
+        const previous = drag.snap?.target.element.querySelector("[data-drag-table]");
+        const target = snap?.target.element.querySelector("[data-drag-table]");
+        if (previous !== target) {
+            previous?.classList.remove("snap-target");
+            target?.classList.add("snap-target");
+            snapStatus.textContent = target ? "Slip for at sætte bordene sammen" : "";
+        }
+        drag.snap = snap;
     }
 
     function clearDrag() {
         const previous = drag;
+        if (previous?.snap) {
+            previous.snap.target.element.querySelector("[data-drag-table]").classList.remove("snap-target");
+            snapStatus.textContent = "";
+        }
         drag = null;
         if (!previous?.started)
             return previous;
@@ -180,8 +201,13 @@ export function initialize(workspace, server) {
         if (completed.guestId) {
             await commit("DropGuest", completed.guestId, target?.dataset.seatId ?? null,
                 target?.hasAttribute("data-drop-unplaced") ?? false);
-        } else if (completed.position) {
-            await commit("MoveTable", completed.table.dataset.anchorId, completed.position.x, completed.position.y);
+        } else {
+            if (completed.snap) {
+                const { movingId, target, position } = completed.snap;
+                await commit("AttachTable", movingId, target.id, position.x, position.y);
+            } else if (completed.position) {
+                await commit("MoveTable", completed.table.dataset.anchorId, completed.position.x, completed.position.y);
+            }
             clearTablePosition(completed.table);
         }
     }
@@ -218,9 +244,18 @@ export function initialize(workspace, server) {
             return;
         }
 
-        const movement = directions.get(event.key);
         const source = event.target.closest("[data-drag-table]");
-        if (!movement || !source || source.disabled || pending || drag)
+        if (!source || source.disabled || pending || drag)
+            return;
+
+        if (event.key.toLowerCase() === "r" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+            event.preventDefault();
+            void commit("RotateTable", source.closest("[data-table-piece]").dataset.tableId);
+            return;
+        }
+
+        const movement = directions.get(event.key);
+        if (!movement)
             return;
 
         event.preventDefault();
@@ -233,7 +268,7 @@ export function initialize(workspace, server) {
         dispose() {
             cancelDrag();
             clearTimeout(clickTimer);
-            observer.disconnect();
+            stopRoomZoom();
             stopObservingSeatNames();
             listeners.abort();
         }

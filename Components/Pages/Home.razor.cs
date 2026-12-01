@@ -1,5 +1,6 @@
 using System.Globalization;
 using Bryllupsbordplan.Application;
+using Bryllupsbordplan.Components.Planner;
 using Bryllupsbordplan.Domain;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
@@ -39,14 +40,47 @@ public partial class Home : IAsyncDisposable
     private string _draftCapacity = "8";
     private TableShape _draftShape = TableShape.Round;
     private string? _draftColor;
+    private string _draftLength = "";
+    private string _draftWidth = "";
+
+    private string DraftColor => _draftColor ?? TableVisuals.DefaultColor(_draftShape);
+    private string DraftColorChoice
+    {
+        get => TableVisuals.Colors.Any(color => color.Hex == DraftColor) ? DraftColor : "";
+        set => _draftColor = value;
+    }
 
     private bool Disabled => !_interactive || _loading || _loadFailed || _busy;
     private GuestView? SelectedGuest => _plan.Guests.FirstOrDefault(guest => guest.Id == _selectedGuestId);
 
-    private int SeatsToRemove =>
-        _dialogTable is { } table && TryReadCapacity(out int capacity) && capacity is >= 1 and <= 20
-            ? Math.Max(0, table.Capacity - capacity)
-            : 0;
+    private bool UsesMeasurements => _dialog == DialogKind.AddTable || _dialogTable?.Size is not null;
+    private static string SeatSpacingHint => $"Ca. {RoomGeometry.SpacePerGuest} cm pr. person";
+
+    private string LengthLabel => _draftShape switch
+    {
+        TableShape.Round => "Diameter (cm)",
+        TableShape.Square => "Sidelængde (cm)",
+        _ => "Længde (cm)"
+    };
+
+    private int SeatsToRemove => _dialogTable is { } table && CalculatedCapacity is int capacity
+        ? Math.Max(0, table.Capacity - capacity)
+        : 0;
+
+    private int? CalculatedCapacity
+    {
+        get
+        {
+            if (!UsesMeasurements)
+                return TryReadCapacity(out int count) && count is >= 1 and <= SeatingPlan.MaxSeatsPerTable ? count : null;
+
+            if (!TryReadSize(out var size))
+                return null;
+
+            try { return RoomGeometry.SeatCapacity(_draftShape, size); }
+            catch (PlanRuleException) { return null; }
+        }
+    }
 
     private string DialogTitle => _dialog switch
     {
@@ -110,7 +144,8 @@ public partial class Home : IAsyncDisposable
         _draftName = "";
         _draftShape = TableShape.Round;
         _draftColor = null;
-        _draftCapacity = "8";
+        _draftLength = "";
+        _draftWidth = "";
         _dialog = DialogKind.AddTable;
     }
 
@@ -120,6 +155,8 @@ public partial class Home : IAsyncDisposable
         _draftName = table.Name;
         _draftShape = table.Shape;
         _draftColor = table.Color;
+        _draftLength = table.Size?.LengthCm.ToString(CultureInfo.InvariantCulture) ?? "";
+        _draftWidth = table.Size?.WidthCm.ToString(CultureInfo.InvariantCulture) ?? "";
         _draftCapacity = table.Capacity.ToString(CultureInfo.InvariantCulture);
         _dialog = DialogKind.EditTable;
     }
@@ -163,16 +200,41 @@ public partial class Home : IAsyncDisposable
         _dialogGuest = null;
         _dialogError = null;
         _removedSeats.Clear();
-        _joinRequest++;
-        _checkingJoin = false;
+        _pendingJoin = null;
         _joinPreview = null;
     }
 
     private void CapacityChanged(ChangeEventArgs args)
     {
         _draftCapacity = args.Value?.ToString() ?? "";
+        ResetSeatSelection();
+    }
+
+    private void ChangeDraftShape(TableShape shape)
+    {
+        _draftShape = shape;
+        ResetSeatSelection();
+    }
+
+    private void ResetSeatSelection()
+    {
         _removedSeats.Clear();
         _dialogError = null;
+    }
+
+    private bool TryReadSize(out TableSize size)
+    {
+        size = default;
+        if (!int.TryParse(_draftLength, NumberStyles.None, CultureInfo.InvariantCulture, out int length))
+            return false;
+
+        int width = length;
+        if (_draftShape == TableShape.Rectangle
+            && !int.TryParse(_draftWidth, NumberStyles.None, CultureInfo.InvariantCulture, out width))
+            return false;
+
+        size = new TableSize(length, width);
+        return true;
     }
 
     private void ToggleRemovedSeat(Guid seatId, ChangeEventArgs args)
@@ -189,7 +251,21 @@ public partial class Home : IAsyncDisposable
 
     private async Task SaveTableAsync()
     {
-        if (!TryReadCapacity(out int capacity) || capacity is < 1 or > SeatingPlan.MaxSeatsPerTable)
+        TableSize? size = null;
+        int capacity;
+        if (UsesMeasurements)
+        {
+            if (!TryReadSize(out var measured))
+            {
+                _dialogError = "Angiv bordets mål i hele centimeter.";
+                return;
+            }
+
+            try { capacity = RoomGeometry.SeatCapacity(_draftShape, measured); }
+            catch (PlanRuleException exception) { _dialogError = exception.Message; return; }
+            size = measured;
+        }
+        else if (!TryReadCapacity(out capacity) || capacity is < 1 or > SeatingPlan.MaxSeatsPerTable)
         {
             _dialogError = "Antallet af stole skal være et helt tal mellem 1 og 20.";
             return;
@@ -198,11 +274,11 @@ public partial class Home : IAsyncDisposable
         if (_dialogTable is { } table)
         {
             var removed = _removedSeats.ToArray();
-            await ApplyDialogAsync(() => Plans.EditTableAsync(table.Id, _draftName, capacity, removed, _draftColor));
+            await ApplyDialogAsync(() => Plans.EditTableAsync(table.Id, _draftName, capacity, removed, _draftColor, size));
         }
-        else
+        else if (size is { } dimensions)
         {
-            await ApplyDialogAsync(() => Plans.AddTableAsync(_draftName, _draftShape, capacity, _draftColor));
+            await ApplyDialogAsync(() => Plans.AddTableAsync(_draftName, _draftShape, dimensions, _draftColor));
         }
     }
 
