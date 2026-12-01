@@ -32,7 +32,12 @@ public enum GuestPortrait
     TeenBoyBlond = 60,
     TeenBoyBrown = 61,
     TeenBoyBlack = 62,
-    TeenBoyOrange = 63
+    TeenBoyOrange = 63,
+    BrideVeil = 64,
+    GroomBowTie = 65,
+    BestPerson = 66,
+    FlowerGirl = 67,
+    RingBearer = 68
 }
 
 public readonly record struct GuestAppearance(GuestPortrait Portrait, bool WearsGlasses);

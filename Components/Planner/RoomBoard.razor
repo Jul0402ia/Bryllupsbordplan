@@ -31,7 +31,7 @@
                 @foreach (var decoration in Decorations)
                 {
                     <DecorationPiece @key="decoration.Id" Decoration="decoration" Disabled="Disabled"
-                                     Rotate="RotateDecoration" Delete="DeleteDecoration" />
+                                     Rotate="RotateDecoration" EditSize="EditDecorationSize" Delete="DeleteDecoration" />
                 }
                 @foreach (var group in Groups)
                 {
@@ -101,6 +101,7 @@
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<TableGroupView> Groups { get; set; } = [];
     [Parameter, EditorRequired] public IReadOnlyList<DecorationView> Decorations { get; set; } = [];
+    [Parameter] public EventCallback<DecorationView> EditDecorationSize { get; set; }
     [Parameter] public EventCallback<Guid> RotateDecoration { get; set; }
     [Parameter] public EventCallback<Guid> DeleteDecoration { get; set; }
     [Parameter] public RoomFloor Floor { get; set; }

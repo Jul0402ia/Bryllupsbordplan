@@ -9,8 +9,8 @@ internal static class TableVisuals
     internal static IReadOnlyList<(string Hex, string Name)> Colors { get; } =
     [
         ("#C7DCBF", "Salviegrøn"), ("#D7CDEB", "Lavendel"), ("#EFC9CD", "Rosé"),
-        ("#F4E9D1", "Elfenben"), ("#BFCFDA", "Støvblå"), ("#E7A24C", "Gylden"),
-        ("#216B5A", "Skovgrøn"), ("#6E364F", "Bordeaux")
+        ("#F4E9D1", "Elfenben"), ("#C9AE8B", "Sandbrun"), ("#AA714B", "Karamel"),
+        ("#654536", "Valnød"), ("#6E364F", "Bordeaux")
     ];
 
     internal static string Number(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);

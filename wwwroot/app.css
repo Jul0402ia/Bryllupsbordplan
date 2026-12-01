@@ -550,7 +550,7 @@ input::placeholder { color: #71685a; opacity: 1; }
     color: var(--ink); background: var(--linen); border: 1px solid var(--line); border-radius: 9px;
     font-size: .875rem; font-weight: 650;
 }
-.decoration-choice:last-child { grid-column: 1 / -1; }
+.decoration-choice:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .decoration-choice img { display: block; width: min(100%, 136px); height: 59px; object-fit: contain; }
 .decoration-choice:hover:not(:disabled) { background: #f0e7d8; border-color: var(--line-strong); }
 @media (max-width: 430px) {

@@ -7,7 +7,10 @@ public enum DecorationKind
     // Door and Window values remain reserved for previously saved plans.
     Door = 3,
     Window = 4,
-    Stage = 5
+    Stage = 5,
+    Bouquet = 6,
+    Centerpiece = 7,
+    FlowerArch = 8
 }
 
 public readonly record struct DecorationSize(int Width, int Height)
@@ -32,7 +35,8 @@ public sealed class RoomDecoration
     public int DepthCm { get; private set; }
 
     public static bool IsAvailable(DecorationKind kind) =>
-        kind is DecorationKind.Plant or DecorationKind.Buffet or DecorationKind.Stage;
+        kind is DecorationKind.Plant or DecorationKind.Buffet or DecorationKind.Stage
+            or DecorationKind.Bouquet or DecorationKind.Centerpiece or DecorationKind.FlowerArch;
 
     internal DecorationSize Size => new(WidthCm, DepthCm);
 
@@ -57,11 +61,16 @@ public sealed class RoomDecoration
         Y = fitted.Y;
     }
 
-    internal void ResizeTo(DecorationSize requestedFootprint)
+    internal void ResizeTo(DecorationSize requestedFootprint, bool requireExactSize)
     {
         var bounds = Bounds;
-        int width = FitSide(requestedFootprint.Width, RoomGeometry.Width - bounds.Left);
-        int height = FitSide(requestedFootprint.Height, RoomGeometry.Height - bounds.Top);
+        int maxWidth = MaximumSide(RoomGeometry.Width - bounds.Left);
+        int maxHeight = MaximumSide(RoomGeometry.Height - bounds.Top);
+        int width = Math.Clamp(requestedFootprint.Width, MinimumSideCm, maxWidth);
+        int height = Math.Clamp(requestedFootprint.Height, MinimumSideCm, maxHeight);
+        if (requireExactSize && (width != requestedFootprint.Width || height != requestedFootprint.Height))
+            throw new PlanRuleException($"Angiv mindst {MinimumSideCm} cm pr. side. Fra denne placering er der plads til {maxWidth} cm i bredden og {maxHeight} cm i dybden.");
+
         var size = new DecorationSize(width, height).Orient(Rotation);
         WidthCm = size.Width;
         DepthCm = size.Height;
@@ -78,17 +87,16 @@ public sealed class RoomDecoration
         Y = fitted.Y;
     }
 
-    private static int FitSide(int requested, double available)
-    {
-        int maximum = Math.Max(MinimumSideCm, (int)Math.Floor(available));
-        return Math.Clamp(requested, MinimumSideCm, maximum);
-    }
+    private static int MaximumSide(double available) => Math.Max(MinimumSideCm, (int)Math.Floor(available));
 
     internal static DecorationSize DefaultSizeFor(DecorationKind kind) => kind switch
     {
         DecorationKind.Plant => new(88, 84),
         DecorationKind.Buffet => new(218, 106),
         DecorationKind.Stage => new(245, 138),
+        DecorationKind.Bouquet => new(88, 82),
+        DecorationKind.Centerpiece => new(160, 46),
+        DecorationKind.FlowerArch => new(178, 134),
         _ => throw new PlanRuleException("Vælg en dekoration fra listen.")
     };
 }
