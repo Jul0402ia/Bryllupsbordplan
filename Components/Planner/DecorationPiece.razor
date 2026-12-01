@@ -1,0 +1,42 @@
+@{
+    var size = Decoration.Size;
+    var footprint = size.Orient(Decoration.Rotation);
+    string name = DecorationCatalog.Name(Decoration.Kind);
+    string actionsId = $"decoration-actions-{Decoration.Id:N}";
+}
+<div class="room-decoration" data-decoration data-decoration-id="@Decoration.Id" data-decoration-kind="@Decoration.Kind"
+     data-x="@Number(Decoration.Position.X)" data-y="@Number(Decoration.Position.Y)" data-rotation="@Decoration.Rotation"
+     data-left="@Number(-footprint.Width / 2.0)" data-right="@Number(footprint.Width / 2.0)"
+     data-top="@Number(-footprint.Height / 2.0)" data-bottom="@Number(footprint.Height / 2.0)"
+     style="@PositionStyle">
+    <button class="decoration-surface" type="button" data-drag-decoration data-room-item-source disabled="@Disabled"
+            title="@name" aria-label="@name" aria-describedby="room-decoration-keys" popovertarget="@actionsId"
+            style="--footprint-width: @(footprint.Width)px; --footprint-height: @(footprint.Height)px;">
+        <img src="@DecorationCatalog.ImagePath(Decoration.Kind)" alt="" draggable="false"
+             style="width: @(size.Width)px; height: @(size.Height)px; rotate: @(Decoration.Rotation * 90)deg;" />
+    </button>
+    <div class="room-item-actions decoration-actions" popover="auto" id="@actionsId" role="group" aria-label="Handlinger for @name">
+        <strong class="room-item-actions-title">@name</strong>
+        <div class="room-item-actions-row">
+            <button type="button" class="button button-secondary" popovertarget="@actionsId" popovertargetaction="hide"
+                    disabled="@Disabled" @onclick="() => Rotate.InvokeAsync(Decoration.Id)">
+                <Icon Name="rotate" Size="16" /> Drej 90°
+            </button>
+            <button type="button" class="button button-secondary danger-quiet" popovertarget="@actionsId" popovertargetaction="hide"
+                    disabled="@Disabled" @onclick="() => Delete.InvokeAsync(Decoration.Id)">
+                <Icon Name="trash" Size="16" /> Fjern
+            </button>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public DecorationView Decoration { get; set; } = default!;
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback<Guid> Rotate { get; set; }
+    [Parameter] public EventCallback<Guid> Delete { get; set; }
+
+    private static string Number(double value) => TableVisuals.Number(value);
+    private string PositionStyle =>
+        $"--decoration-x:{Number(Decoration.Position.X)}px;--decoration-y:{Number(Decoration.Position.Y)}px;";
+}

@@ -1,7 +1,8 @@
 namespace Bryllupsbordplan.Domain;
 
 public sealed class SeatingPlan(
-    IEnumerable<PlanTable> tables, IEnumerable<Guest> guests, IEnumerable<TableLink>? links = null, PlanRoom? room = null)
+    IEnumerable<PlanTable> tables, IEnumerable<Guest> guests, IEnumerable<TableLink>? links = null,
+    PlanRoom? room = null, IEnumerable<RoomDecoration>? decorations = null)
 {
     public const int MaxTables = 20;
     public const int MaxSeatsPerTable = 20;
@@ -10,13 +11,33 @@ public sealed class SeatingPlan(
     private readonly List<Guest> _guests = [.. guests];
     private readonly List<TableLink> _links = [.. links ?? []];
     private readonly PlanRoom _room = room ?? new();
+    private readonly List<RoomDecoration> _decorations = [.. decorations ?? []];
 
     public IReadOnlyList<PlanTable> Tables => _tables;
     public IReadOnlyList<Guest> Guests => _guests;
     public IReadOnlyList<TableLink> Links => _links;
     public RoomFloor Floor => _room.Floor;
+    public IReadOnlyList<RoomDecoration> Decorations => _decorations;
 
     public void ChangeRoomFloor(RoomFloor floor) => _room.ChangeFloor(floor);
+
+    public void AddDecoration(DecorationKind kind)
+    {
+        var furniture = Groups().SelectMany(group => group.Tables).Select(part =>
+            RoomBounds.Around(part.Position, part.Furniture.HalfWidth, part.Furniture.HalfHeight));
+        var occupied = furniture.Concat(_decorations.Select(decoration => decoration.Bounds));
+        _decorations.Add(new RoomDecoration(kind, DecorationPlacement.Find(kind, occupied)));
+    }
+
+    public void MoveDecoration(Guid id, RoomPoint position) => FindDecoration(id).MoveTo(position);
+
+    public void RotateDecoration(Guid id) => FindDecoration(id).Rotate();
+
+    public void DeleteDecoration(Guid id) => _decorations.Remove(FindDecoration(id));
+
+    private RoomDecoration FindDecoration(Guid id) =>
+        _decorations.Find(decoration => decoration.Id == id)
+        ?? throw new PlanRuleException("Dekorationen findes ikke længere.");
 
     public void AddTable(string rawName, TableShape shape, int capacity, string? color = null, TableSize? size = null,
         int seatSpacingCm = RoomGeometry.MinimumSeatSpacingCm)

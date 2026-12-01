@@ -123,6 +123,28 @@ namespace Bryllupsbordplan.Infrastructure.Migrations
                     b.ToTable("Tables");
                 });
 
+            modelBuilder.Entity("Bryllupsbordplan.Domain.RoomDecoration", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Rotation")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("X")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("Y")
+                        .HasColumnType("REAL");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Decorations");
+                });
+
             modelBuilder.Entity("Bryllupsbordplan.Domain.Seat", b =>
                 {
                     b.Property<Guid>("Id")

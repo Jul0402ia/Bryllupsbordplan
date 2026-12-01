@@ -1,7 +1,7 @@
 import { observeSeatNames } from "./seat-names.js";
 import { setupRoomZoom } from "./room-zoom.js";
 import { connectionToMove, prepareTableSnap } from "./table-snap.js";
-import { positionTableActions } from "./table-actions.js";
+import { positionRoomItemActions } from "./room-item-actions.js";
 
 const movementThreshold = 5;
 
@@ -25,7 +25,7 @@ export function initialize(workspace, server) {
     const options = { signal: listeners.signal };
     const adjustment = workspace.querySelector("[data-connection-adjustment]");
     const adjustmentHint = adjustment.querySelector("[data-connection-hint]");
-    const closeTableActions = positionTableActions(workspace, options);
+    const closeRoomItemActions = positionRoomItemActions(workspace, options);
     let drag = null;
     let connection = null;
     let pending = false;
@@ -34,10 +34,10 @@ export function initialize(workspace, server) {
 
     const stopRoomZoom = setupRoomZoom(workspace, viewport, roomWidth, roomHeight, options);
 
-    function fitPosition(table, x, y) {
+    function fitPosition(item, x, y) {
         return {
-            x: Math.max(-Number(table.dataset.left), Math.min(roomWidth - Number(table.dataset.right), x)),
-            y: Math.max(-Number(table.dataset.top), Math.min(roomHeight - Number(table.dataset.bottom), y))
+            x: Math.max(-Number(item.dataset.left), Math.min(roomWidth - Number(item.dataset.right), x)),
+            y: Math.max(-Number(item.dataset.top), Math.min(roomHeight - Number(item.dataset.bottom), y))
         };
     }
 
@@ -45,35 +45,37 @@ export function initialize(workspace, server) {
         if (event.button !== 0 || drag || pending)
             return;
 
-        const source = event.target.closest("[data-drag-guest], [data-drag-table]");
+        const source = event.target.closest("[data-drag-guest], [data-room-item-source]");
         if (!source || source.disabled)
             return;
 
         const editing = source.matches("[data-drag-table]") ? connection : null;
         if (editing && editing.source !== source.closest("[data-table-piece]"))
             return;
-        const table = source.closest("[data-table-group]");
+        const decoration = source.closest("[data-decoration]");
+        const item = decoration ?? source.closest("[data-table-group]");
         const view = viewport.getBoundingClientRect();
         drag = {
             pointerId: event.pointerId,
             startX: event.clientX,
             startY: event.clientY,
             guestId: source.dataset.dragGuest,
-            table,
+            item,
+            decoration,
             source,
             connection: editing,
             started: false,
             viewLeft: view.left,
             viewTop: view.top,
-            tableX: editing?.origin.x ?? Number(table?.dataset.x),
-            tableY: editing?.origin.y ?? Number(table?.dataset.y)
+            originX: editing?.origin.x ?? Number(item?.dataset.x),
+            originY: editing?.origin.y ?? Number(item?.dataset.y)
         };
     }
 
     function startDrag(event) {
         drag.started = true;
         workspace.classList.add("is-dragging");
-        closeTableActions();
+        closeRoomItemActions();
         workspace.setPointerCapture(event.pointerId);
 
         if (drag.guestId) {
@@ -89,8 +91,9 @@ export function initialize(workspace, server) {
             document.body.append(drag.ghost);
             drag.source.classList.add("drag-source");
         } else {
-            drag.table.classList.add("dragging");
-            drag.findSnap = prepareTableSnap(room, drag.table, drag.connection);
+            drag.item.classList.add("dragging");
+            if (!drag.decoration)
+                drag.findSnap = prepareTableSnap(room, drag.item, drag.connection);
         }
     }
 
@@ -111,14 +114,14 @@ export function initialize(workspace, server) {
         }
     }
 
-    function showTablePosition(table, position) {
-        table.style.setProperty("--drag-x", `${position.x}px`);
-        table.style.setProperty("--drag-y", `${position.y}px`);
+    function showItemPosition(item, position) {
+        item.style.setProperty("--drag-x", `${position.x}px`);
+        item.style.setProperty("--drag-y", `${position.y}px`);
     }
 
-    function clearTablePosition(table) {
-        table.style.removeProperty("--drag-x");
-        table.style.removeProperty("--drag-y");
+    function clearItemPosition(item) {
+        item.style.removeProperty("--drag-x");
+        item.style.removeProperty("--drag-y");
     }
 
     function onPointerMove(event) {
@@ -142,17 +145,17 @@ export function initialize(workspace, server) {
             const view = viewport.getBoundingClientRect();
             const scale = view.width / roomWidth;
             const provisional = {
-                x: drag.tableX + (x - (view.left - drag.viewLeft)) / scale,
-                y: drag.tableY + (y - (view.top - drag.viewTop)) / scale
+                x: drag.originX + (x - (view.left - drag.viewLeft)) / scale,
+                y: drag.originY + (y - (view.top - drag.viewTop)) / scale
             };
-            drag.position = drag.connection ? provisional : fitPosition(drag.table, provisional.x, provisional.y);
-            const snap = event.altKey ? null : drag.findSnap(drag.position, Math.min(36, 16 / scale));
+            drag.position = drag.connection ? provisional : fitPosition(drag.item, provisional.x, provisional.y);
+            const snap = event.altKey ? null : drag.findSnap?.(drag.position, Math.min(36, 16 / scale));
             updateSnap(drag, snap);
             const position = snap?.groupPosition ?? drag.position;
             if (drag.connection)
                 showConnectionPosition(drag.connection, position);
             else
-                showTablePosition(drag.table, position);
+                showItemPosition(drag.item, position);
         }
     }
 
@@ -223,7 +226,7 @@ export function initialize(workspace, server) {
         workspace.classList.remove("is-dragging");
         previous.target?.classList.remove("drop-valid", "drop-invalid");
         previous.source.classList.remove("drag-source");
-        previous.table?.classList.remove("dragging");
+        previous.item?.classList.remove("dragging");
         previous.ghost?.remove();
 
         if (workspace.hasPointerCapture(previous.pointerId))
@@ -268,9 +271,14 @@ export function initialize(workspace, server) {
             if (completed.snap)
                 await attach(completed.snap);
             else if (completed.position)
-                await commit("MoveTable", completed.table.dataset.anchorId, completed.position.x, completed.position.y);
-            clearTablePosition(completed.table);
+                await moveItem(completed.item, completed.position);
+            clearItemPosition(completed.item);
         }
+    }
+
+    function moveItem(item, position) {
+        const { decorationId, anchorId } = item.dataset;
+        return commit(decorationId ? "MoveDecoration" : "MoveTable", decorationId ?? anchorId, position.x, position.y);
     }
 
     function attach({ movingId, target, position }, neighborId = null) {
@@ -284,7 +292,7 @@ export function initialize(workspace, server) {
         if (canceled?.connection)
             endConnectionAdjustment();
         else if (canceled?.started && !canceled.guestId)
-            clearTablePosition(canceled.table);
+            clearItemPosition(canceled.item);
     }
 
     workspace.addEventListener("pointerdown", onPointerDown, options);
@@ -301,7 +309,7 @@ export function initialize(workspace, server) {
     }, { ...options, capture: true });
 
     workspace.addEventListener("click", event => {
-        const button = event.target.closest(".table-actions button, [data-cancel-reconnect]");
+        const button = event.target.closest(".room-item-actions button, [data-cancel-reconnect]");
         if (!button)
             return;
         endConnectionAdjustment();
@@ -321,11 +329,12 @@ export function initialize(workspace, server) {
             return;
         }
 
-        const source = event.target.closest("[data-drag-table]");
+        const source = event.target.closest("[data-room-item-source]");
         if (!source || source.disabled || pending || drag)
             return;
 
-        if (connection) {
+        const decoration = source.closest("[data-decoration]");
+        if (connection && !decoration) {
             if (connection.source === source.closest("[data-table-piece]"))
                 moveConnectionWithKeyboard(event, connection);
             return;
@@ -333,8 +342,11 @@ export function initialize(workspace, server) {
 
         if (event.key.toLowerCase() === "r" && !event.ctrlKey && !event.metaKey && !event.altKey) {
             event.preventDefault();
-            closeTableActions();
-            void commit("RotateTable", source.closest("[data-table-piece]").dataset.tableId);
+            closeRoomItemActions();
+            if (decoration)
+                void commit("RotateDecoration", decoration.dataset.decorationId);
+            else
+                void commit("RotateTable", source.closest("[data-table-piece]").dataset.tableId);
             return;
         }
 
@@ -343,10 +355,10 @@ export function initialize(workspace, server) {
             return;
 
         event.preventDefault();
-        closeTableActions();
-        const table = source.closest("[data-table-group]");
-        const position = fitPosition(table, Number(table.dataset.x) + movement[0], Number(table.dataset.y) + movement[1]);
-        void commit("MoveTable", table.dataset.anchorId, position.x, position.y);
+        closeRoomItemActions();
+        const item = decoration ?? source.closest("[data-table-group]");
+        const position = fitPosition(item, Number(item.dataset.x) + movement[0], Number(item.dataset.y) + movement[1]);
+        void moveItem(item, position);
     }, options);
 
     function moveConnectionWithKeyboard(event, editing) {

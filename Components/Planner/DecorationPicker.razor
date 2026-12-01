@@ -1,0 +1,15 @@
+<p class="decoration-picker-hint">Vælg en dekoration. Du kan trække den på plads bagefter.</p>
+<div class="decoration-picker" role="group" aria-label="Dekorationer til lokalet">
+    @foreach (var kind in Enum.GetValues<DecorationKind>())
+    {
+        <button type="button" class="decoration-choice" disabled="@Disabled" @onclick="() => Add.InvokeAsync(kind)">
+            <img src="@DecorationCatalog.ImagePath(kind)" alt="" />
+            <span>@DecorationCatalog.Name(kind)</span>
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback<DecorationKind> Add { get; set; }
+}

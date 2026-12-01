@@ -1,6 +1,6 @@
-export function positionTableActions(workspace, options) {
+export function positionRoomItemActions(workspace, options) {
     function position(menu) {
-        const source = menu.parentElement.querySelector("[data-drag-table]");
+        const source = menu.parentElement.querySelector("[data-room-item-source]");
         const { left, right, top, bottom } = source.getBoundingClientRect();
         const { clientWidth, clientHeight } = document.documentElement;
         const { offsetWidth: width, offsetHeight: height } = menu;
@@ -13,7 +13,7 @@ export function positionTableActions(workspace, options) {
     }
 
     workspace.addEventListener("toggle", event => {
-        if (!event.target.classList.contains("table-actions"))
+        if (!event.target.classList.contains("room-item-actions"))
             return;
         if (event.newState === "open")
             position(event.target);
@@ -22,11 +22,11 @@ export function positionTableActions(workspace, options) {
     }, { ...options, capture: true });
 
     function close() {
-        workspace.querySelector(".table-actions:popover-open")?.hidePopover();
+        workspace.querySelector(".room-item-actions:popover-open")?.hidePopover();
     }
 
     window.addEventListener("scroll", event => {
-        if (!(event.target instanceof Element) || !event.target.closest(".table-actions"))
+        if (!(event.target instanceof Element) || !event.target.closest(".room-item-actions"))
             close();
     }, { ...options, capture: true });
     window.addEventListener("resize", close, options);

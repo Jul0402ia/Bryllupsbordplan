@@ -90,12 +90,17 @@
                     </div>
                     <div class="room-actions">
                         <RoomFloorPicker Floor="_plan.Floor" FloorChanged="ChangeFloorAsync" Disabled="Disabled" />
+                        <button class="button button-secondary" type="button" disabled="@Disabled"
+                                aria-haspopup="dialog" @onclick="OpenDecorationPicker">
+                            <Icon Name="flower" Size="17" /> Dekorationer
+                        </button>
                         <button class="button button-primary" type="button" disabled="@Disabled" @onclick="OpenNewTable">
                             <Icon Name="plus" Size="19" /> Tilføj bord
                         </button>
                     </div>
                 </div>
-                <RoomBoard Groups="_plan.Groups" Floor="_plan.Floor" Disabled="Disabled" SelectedGuestId="_selectedGuestId"
+                <RoomBoard Groups="_plan.Groups" Floor="_plan.Floor" Decorations="_plan.Decorations" Disabled="Disabled"
+                           RotateDecoration="RotateDecorationAsync" DeleteDecoration="DeleteDecorationAsync" SelectedGuestId="_selectedGuestId"
                            EditTable="OpenEditTable" DeleteTable="OpenDeleteTable" RotateTable="RotateTableAsync"
                            SplitConnection="SplitTablesAsync" PickSeat="PickSeatAsync" />
                 <div class="room-footer">
@@ -267,7 +272,15 @@
 @if (_dialog != DialogKind.None)
 {
     <PlannerDialog Title="@DialogTitle" Busy="_busy" Close="CloseDialog">
-        @if (_dialog is DialogKind.AddTable or DialogKind.EditTable)
+        @if (_dialog == DialogKind.AddDecoration)
+        {
+            <DecorationPicker Disabled="Disabled" Add="AddDecorationAsync" />
+            @if (_dialogError is not null)
+            {
+                <p class="inline-error" role="alert">@_dialogError</p>
+            }
+        }
+        else if (_dialog is DialogKind.AddTable or DialogKind.EditTable)
         {
             <form class="editor" @onsubmit="SaveTableAsync" @onsubmit:preventDefault novalidate>
                 <label for="table-name">Bordnavn</label>

@@ -1,6 +1,6 @@
-<div class="table-actions" popover="auto" id="@Id" role="group" aria-label="Handlinger for @Table.Name">
-    <strong class="table-actions-title">@Table.Name</strong>
-    <div class="table-actions-row">
+<div class="table-actions room-item-actions" popover="auto" id="@Id" role="group" aria-label="Handlinger for @Table.Name">
+    <strong class="room-item-actions-title">@Table.Name</strong>
+    <div class="room-item-actions-row">
         <button type="button" class="button button-secondary" popovertarget="@Id" popovertargetaction="hide"
                 disabled="@Disabled" @onclick="() => Edit.InvokeAsync(Table)">
             <Icon Name="edit" Size="16" /> Rediger
@@ -19,7 +19,7 @@
         var neighbor = connection.Other(Table.Id);
         <div class="table-connection-actions" @key="neighbor.Id">
             <span>Samling med <strong>@neighbor.Name</strong></span>
-            <div class="table-actions-row">
+            <div class="room-item-actions-row">
                 <button type="button" class="button button-secondary" popovertarget="@Id" popovertargetaction="hide"
                         disabled="@Disabled" data-reconnect data-moving-id="@Table.Id" data-neighbor-id="@neighbor.Id"
                         aria-label="Flyt samling med @neighbor.Name">Flyt samling</button>
