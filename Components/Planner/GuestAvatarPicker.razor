@@ -1,7 +1,10 @@
 <div class="portrait-picker">
     <div class="portrait-picker-summary">
-        <Avatar Appearance="@Appearance" />
-        <p><strong>Valgt emoji</strong><span>@PortraitCatalog.Describe(Appearance)</span></p>
+        <div class="portrait-current" role="group" aria-label="@($"Valgt emoji · {PortraitCatalog.Describe(Appearance)}")"
+             title="@PortraitCatalog.Describe(Appearance)">
+            <Avatar Appearance="@Appearance" />
+            <strong>Valgt emoji</strong>
+        </div>
         <label class="portrait-glasses">
             <input type="checkbox" checked="@Appearance.WearsGlasses" @onchange="ChangeGlassesAsync" />
             Briller
@@ -21,9 +24,9 @@
         {
             <button @key="option.Portrait" type="button" class="portrait-option"
                     aria-pressed="@(Appearance.Portrait == option.Portrait ? "true" : "false")"
+                    aria-label="@option.Label" title="@option.Label"
                     @onclick="() => SelectAsync(option.Portrait)">
                 <Avatar Appearance="@(Appearance with { Portrait = option.Portrait })" />
-                <span>@option.Label</span>
             </button>
         }
     </div>

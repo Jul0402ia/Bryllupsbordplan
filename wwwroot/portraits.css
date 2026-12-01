@@ -119,9 +119,7 @@
     background: #f7f8f2; color: var(--ink); border: 1px solid var(--line); border-radius: 9px; text-align: left;
 }
 .portrait-trigger:hover:not(:disabled) { background: #edf4e9; border-color: #b7c8b7; }
-.portrait-trigger > span:nth-child(2) { display: grid; min-width: 0; flex: 1; }
-.portrait-trigger strong { font-size: .875rem; }
-.portrait-trigger small { color: var(--muted); font-size: .8125rem; }
+.portrait-trigger strong { flex: 1; font-size: .875rem; }
 .portrait-trigger > .icon { color: var(--green); }
 
 .portrait-picker { margin-block: 12px 0; }
@@ -129,9 +127,8 @@
     display: flex; align-items: center; gap: 10px; padding: 8px; background: #f4f6ed;
     border: 1px solid #e1e6db; border-radius: 11px;
 }
-.portrait-picker-summary .avatar { --avatar-size: 42px; }
-.portrait-picker-summary p { display: grid; flex: 1; font-size: .875rem; line-height: 1.25; }
-.portrait-picker-summary p span { color: var(--muted); }
+.portrait-current { display: flex; align-items: center; gap: 8px; flex: 1; font-size: .875rem; }
+.portrait-current .avatar { --avatar-size: 34px; }
 .portrait-glasses { display: inline-flex; align-items: center; gap: 5px; font-size: .875rem; font-weight: 700; }
 .portrait-glasses input { margin: 0; width: 17px; height: 17px; accent-color: var(--green); }
 .portrait-filters { display: flex; flex-wrap: wrap; gap: 5px; margin-block: 12px 8px; }
@@ -141,14 +138,13 @@
 }
 .portrait-filter[aria-pressed="true"], .portrait-option[aria-pressed="true"] { background: #e7f2e3; border-color: #6d9d76; }
 .portrait-grid {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
-    gap: 6px; max-height: min(350px, 44vh); overflow: auto; overscroll-behavior: contain; padding: 4px;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+    gap: 6px; max-height: min(275px, 44vh); overflow: auto; overscroll-behavior: contain; padding: 4px;
     scrollbar-gutter: stable; scrollbar-color: #b8c5b5 transparent;
 }
 .portrait-option {
-    display: grid; align-content: start; justify-items: center; gap: 4px; padding: 6px 4px; min-height: 80px;
+    display: grid; place-items: center; padding: 4px; min-height: 48px;
     background: #f8f8f2; color: var(--ink); border: 1px solid var(--line); border-radius: 9px;
-    font-size: .8125rem; font-weight: 700; overflow-wrap: anywhere;
 }
 .portrait-option .avatar { --avatar-size: 38px; }
 .portrait-option:hover, .portrait-filter:hover { border-color: #82a987; }
