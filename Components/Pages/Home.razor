@@ -175,6 +175,12 @@
                     <button class="button button-primary add-guest-button" type="submit" disabled="@Disabled"
                             aria-label="Tilføj gæst" title="Tilføj gæst"><Icon Name="plus" Size="21" /></button>
                 </div>
+                <button class="portrait-trigger" type="button" disabled="@Disabled" aria-haspopup="dialog"
+                        @onclick="OpenGuestAppearance">
+                    <Avatar Appearance="_newGuestAppearance" />
+                    <span><strong>Vælg emoji</strong><small>@PortraitCatalog.Describe(_newGuestAppearance)</small></span>
+                    <Icon Name="edit" Size="17" />
+                </button>
                 @if (_guestFormError is not null)
                 {
                     <p class="inline-error" role="alert">@_guestFormError</p>
@@ -314,6 +320,7 @@
             <form class="editor" @onsubmit="SaveGuestAsync" @onsubmit:preventDefault novalidate>
                 <label for="edit-guest-name">Gæstens navn</label>
                 <input id="edit-guest-name" @bind="_draftName" @bind:event="oninput" autofocus />
+                <GuestAvatarPicker @bind-Appearance="_draftAppearance" />
                 @if (_dialogError is not null)
                 {
                     <p class="inline-error" role="alert">@_dialogError</p>
@@ -323,6 +330,14 @@
                     <button class="button button-primary" type="submit" disabled="@_busy">Gem ændringer</button>
                 </div>
             </form>
+        }
+        else if (_dialog == DialogKind.PickAppearance)
+        {
+            <GuestAvatarPicker @bind-Appearance="_draftAppearance" />
+            <div class="dialog-actions">
+                <button type="button" class="button button-secondary" @onclick="CloseDialog">Annuller</button>
+                <button type="button" class="button button-primary" @onclick="UseGuestAppearance">Brug emoji</button>
+            </div>
         }
         else
         {

@@ -1,9 +1,20 @@
-<span class="avatar tone-@Tone" aria-hidden="true">
-    <span class="avatar-head"></span>
-    <span class="avatar-body"></span>
+@{ var portrait = PortraitCatalog.Get(Appearance.Portrait); }
+
+<span class="avatar portrait-@portrait.Style hair-@portrait.Hair"
+      data-portrait="@portrait.Portrait" data-glasses="@(Appearance.WearsGlasses ? "true" : "false")" aria-hidden="true">
+    <span class="avatar-hair"></span>
+    <span class="avatar-face">
+        <span class="avatar-eyes"></span>
+        <span class="avatar-mouth"></span>
+        @if (Appearance.WearsGlasses)
+        {
+            <span class="avatar-glasses"></span>
+        }
+    </span>
+    <span class="avatar-fringe"></span>
+    <span class="avatar-detail"></span>
 </span>
 
 @code {
-    [Parameter, EditorRequired] public Guid GuestId { get; set; }
-    private int Tone => (int)((uint)GuestId.GetHashCode() % 6);
+    [Parameter, EditorRequired] public GuestAppearance Appearance { get; set; }
 }

@@ -1,3 +1,5 @@
+import { observeSeatNames } from "./seat-names.js";
+
 const movementThreshold = 5;
 
 export function openDialog(dialog) {
@@ -14,6 +16,7 @@ export function initialize(workspace, server) {
     const room = workspace.querySelector("[data-room-space]");
     const roomWidth = Number(room.dataset.width);
     const roomHeight = Number(room.dataset.height);
+    const stopObservingSeatNames = observeSeatNames(room, roomWidth, roomHeight);
     const listeners = new AbortController();
     const options = { signal: listeners.signal };
     let drag = null;
@@ -233,6 +236,7 @@ export function initialize(workspace, server) {
             cancelDrag();
             clearTimeout(clickTimer);
             observer.disconnect();
+            stopObservingSeatNames();
             listeners.abort();
         }
     };

@@ -3,7 +3,7 @@
             data-drag-guest="@Guest.Id" data-guest-name="@Guest.Name" aria-pressed="@Selected"
             aria-label="@Label" title="@Label" @onclick="() => Pick.InvokeAsync(Guest)">
         <span class="grip"><Icon Name="grip" Size="15" /></span>
-        <Avatar GuestId="@Guest.Id" />
+        <Avatar Appearance="Guest.Appearance" />
         <span class="guest-info">
             <strong>@Guest.Name</strong>
             <span>@(Guest.IsPlaced ? $"{Guest.TableName} · Stol {Guest.SeatNumber}" : "Ikke placeret")</span>
@@ -11,7 +11,7 @@
     </button>
     <div class="row-actions">
         <button class="icon-button" disabled="@Disabled" type="button" aria-label="Rediger @Guest.Name"
-                title="Rediger navn" @onclick="() => Edit.InvokeAsync(Guest)">
+                title="Rediger gæst" @onclick="() => Edit.InvokeAsync(Guest)">
             <Icon Name="edit" Size="17" />
         </button>
         <button class="icon-button danger-quiet" disabled="@Disabled" type="button" aria-label="Slet @Guest.Name"

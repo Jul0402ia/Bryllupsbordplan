@@ -71,19 +71,28 @@ public sealed class Guest
     public string Name { get; private set; } = "";
     public string NameKey { get; private set; } = "";
     public Guid? SeatId { get; private set; }
+    public GuestPortrait Portrait { get; private set; }
+    public bool WearsGlasses { get; private set; }
+
+    public GuestAppearance Appearance => new(Portrait, WearsGlasses);
 
     private Guest() { }
 
-    internal Guest(string name)
+    internal Guest(string name, GuestAppearance appearance)
     {
         Id = Guid.NewGuid();
-        Rename(name);
+        Edit(name, appearance);
     }
 
-    internal void Rename(string name)
+    internal void Edit(string name, GuestAppearance appearance)
     {
+        if (!Enum.IsDefined(appearance.Portrait))
+            throw new PlanRuleException("Vælg en emoji fra listen.");
+
         Name = name;
         NameKey = PlanNames.Key(name);
+        Portrait = appearance.Portrait;
+        WearsGlasses = appearance.WearsGlasses;
     }
 
     internal void Assign(Guid? seatId) => SeatId = seatId;

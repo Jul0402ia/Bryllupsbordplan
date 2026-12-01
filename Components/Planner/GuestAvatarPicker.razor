@@ -1,0 +1,49 @@
+<div class="portrait-picker">
+    <div class="portrait-picker-summary">
+        <Avatar Appearance="@Appearance" />
+        <p><strong>Valgt emoji</strong><span>@PortraitCatalog.Describe(Appearance)</span></p>
+        <label class="portrait-glasses">
+            <input type="checkbox" checked="@Appearance.WearsGlasses" @onchange="ChangeGlassesAsync" />
+            Briller
+        </label>
+    </div>
+
+    <div class="portrait-filters" role="group" aria-label="Filtrér emojis">
+        @foreach (var group in Enum.GetValues<PortraitGroup>())
+        {
+            <button type="button" class="portrait-filter" aria-pressed="@(_group == group ? "true" : "false")"
+                    @onclick="() => _group = group">@PortraitCatalog.GroupName(group)</button>
+        }
+    </div>
+
+    <div class="portrait-grid" role="group" aria-label="Vælg et portræt">
+        @foreach (var option in VisibleOptions)
+        {
+            <button @key="option.Portrait" type="button" class="portrait-option"
+                    aria-pressed="@(Appearance.Portrait == option.Portrait ? "true" : "false")"
+                    @onclick="() => SelectAsync(option.Portrait)">
+                <Avatar Appearance="@(Appearance with { Portrait = option.Portrait })" />
+                <span>@option.Label</span>
+            </button>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public GuestAppearance Appearance { get; set; }
+    [Parameter] public EventCallback<GuestAppearance> AppearanceChanged { get; set; }
+
+    private PortraitGroup _group;
+
+    protected override void OnInitialized() => _group = PortraitCatalog.Get(Appearance.Portrait).Group;
+
+    private IEnumerable<PortraitOption> VisibleOptions => _group == PortraitGroup.All
+        ? PortraitCatalog.Options
+        : PortraitCatalog.Options.Where(option => option.Group == _group);
+
+    private Task SelectAsync(GuestPortrait portrait) =>
+        AppearanceChanged.InvokeAsync(Appearance with { Portrait = portrait });
+
+    private Task ChangeGlassesAsync(ChangeEventArgs args) =>
+        AppearanceChanged.InvokeAsync(Appearance with { WearsGlasses = args.Value is true });
+}

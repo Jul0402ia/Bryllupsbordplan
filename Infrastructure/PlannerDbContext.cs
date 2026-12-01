@@ -24,6 +24,7 @@ public sealed class PlannerDbContext(DbContextOptions<PlannerDbContext> options)
         seats.ToTable("Seats", table => table.HasCheckConstraint("SeatNumber", "Number BETWEEN 1 AND 20"));
 
         var guests = model.Entity<Guest>();
+        guests.Ignore(guest => guest.Appearance);
         guests.Property(guest => guest.Id).ValueGeneratedNever();
         guests.HasIndex(guest => guest.NameKey).IsUnique();
         guests.HasIndex(guest => guest.SeatId).IsUnique();

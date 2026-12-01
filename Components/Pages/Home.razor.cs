@@ -8,7 +8,7 @@ namespace Bryllupsbordplan.Components.Pages;
 
 public partial class Home : IAsyncDisposable
 {
-    private enum DialogKind { None, AddTable, EditTable, DeleteTable, EditGuest, DeleteGuest }
+    private enum DialogKind { None, AddTable, EditTable, DeleteTable, PickAppearance, EditGuest, DeleteGuest }
 
     [Inject] private PlanService Plans { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
@@ -27,6 +27,7 @@ public partial class Home : IAsyncDisposable
     private bool _busy;
     private Guid? _selectedGuestId;
     private string _newGuestName = "";
+    private GuestAppearance _newGuestAppearance;
     private string? _guestFormError;
     private string? _notice;
     private string? _dialogError;
@@ -34,6 +35,7 @@ public partial class Home : IAsyncDisposable
     private TableView? _dialogTable;
     private GuestView? _dialogGuest;
     private string _draftName = "";
+    private GuestAppearance _draftAppearance;
     private string _draftCapacity = "8";
     private TableShape _draftShape = TableShape.Round;
 
@@ -50,6 +52,7 @@ public partial class Home : IAsyncDisposable
         DialogKind.AddTable => "Tilføj et bord",
         DialogKind.EditTable => "Rediger bord",
         DialogKind.DeleteTable => "Slet bordet?",
+        DialogKind.PickAppearance => "Vælg en emoji",
         DialogKind.EditGuest => "Rediger gæst",
         DialogKind.DeleteGuest => "Slet gæsten?",
         _ => ""
@@ -91,8 +94,11 @@ public partial class Home : IAsyncDisposable
     private async Task AddGuestAsync()
     {
         _guestFormError = null;
-        if (await ApplyAsync(() => Plans.AddGuestAsync(_newGuestName), error => _guestFormError = error))
+        if (await ApplyAsync(() => Plans.AddGuestAsync(_newGuestName, _newGuestAppearance), error => _guestFormError = error))
+        {
             _newGuestName = "";
+            _newGuestAppearance = default;
+        }
     }
 
     private void ClearGuestFormError() => _guestFormError = null;
@@ -119,10 +125,23 @@ public partial class Home : IAsyncDisposable
         _dialog = DialogKind.DeleteTable;
     }
 
+    private void OpenGuestAppearance()
+    {
+        _draftAppearance = _newGuestAppearance;
+        _dialog = DialogKind.PickAppearance;
+    }
+
+    private void UseGuestAppearance()
+    {
+        _newGuestAppearance = _draftAppearance;
+        CloseDialog();
+    }
+
     private void OpenEditGuest(GuestView guest)
     {
         _dialogGuest = guest;
         _draftName = guest.Name;
+        _draftAppearance = guest.Appearance;
         _dialog = DialogKind.EditGuest;
     }
 
@@ -180,7 +199,7 @@ public partial class Home : IAsyncDisposable
     }
 
     private Task SaveGuestAsync() => _dialogGuest is { } guest
-        ? ApplyDialogAsync(() => Plans.RenameGuestAsync(guest.Id, _draftName))
+        ? ApplyDialogAsync(() => Plans.EditGuestAsync(guest.Id, _draftName, _draftAppearance))
         : Task.CompletedTask;
 
     private Task ConfirmDeleteAsync()

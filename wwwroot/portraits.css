@@ -1,0 +1,154 @@
+.avatar {
+    --avatar-size: 32px;
+    --portrait-paper: #e4ecdc;
+    --portrait-skin: #f8cda7;
+    --portrait-shadow: #aa6747;
+    --hair-dark: #654234;
+    --hair-light: #a67351;
+    display: inline-block;
+    position: relative;
+    isolation: isolate;
+    flex: 0 0 auto;
+    inline-size: var(--avatar-size);
+    block-size: var(--avatar-size);
+    font-size: var(--avatar-size);
+    overflow: hidden;
+    border-radius: 50%;
+    background: var(--portrait-paper);
+    box-shadow: inset 0 0 0 .025em #34213920;
+}
+
+.hair-blond { --hair-dark: #bb8135; --hair-light: #f6cb73; }
+.hair-black { --hair-dark: #292530; --hair-light: #564861; }
+.hair-orange { --hair-dark: #a74920; --hair-light: #ed8a48; }
+.hair-silver { --hair-dark: #7a7787; --hair-light: #cac5cf; }
+.portrait-bridesmaid, .portrait-woman, .portrait-girl { --portrait-paper: #f3dfe9; }
+.portrait-groom, .portrait-man, .portrait-boy { --portrait-paper: #dce8f6; }
+.portrait-older-woman, .portrait-older-man { --portrait-paper: #e9e2f5; }
+.portrait-teen-girl, .portrait-teen-boy { --portrait-paper: #f4e8cc; }
+.portrait-bald { --portrait-paper: #e3e5f6; }
+
+.avatar-hair, .avatar-face, .avatar-fringe, .avatar-detail { position: absolute; }
+.avatar-hair, .avatar-fringe {
+    background: linear-gradient(135deg, var(--hair-light) -25%, var(--hair-dark) 86%);
+    box-shadow: inset 0 0 0 .024em #34213935;
+}
+.avatar-hair { inset: 9% 13% 17%; border-radius: 48% 48% 32% 32%; }
+.avatar-face {
+    z-index: 1;
+    inset: 24% 22% 12%;
+    border: .025em solid #af73565c;
+    border-radius: 45% 45% 47% 47%;
+    background:
+        radial-gradient(ellipse at 18% 71%, #e993863d 0 13%, transparent 16%),
+        radial-gradient(ellipse at 82% 71%, #e993863d 0 13%, transparent 16%),
+        linear-gradient(144deg, #fff4ed72, transparent 62%),
+        var(--portrait-skin);
+}
+.avatar-fringe { z-index: 2; inset: 9% 16% 58%; border-radius: 60% 48% 60% 28%; transform: rotate(-9deg); }
+.avatar-detail { z-index: 3; }
+.avatar-eyes, .avatar-mouth, .avatar-glasses { position: absolute; }
+.avatar-eyes { inset: 43% 20% auto; height: .09em; }
+.avatar-eyes::before, .avatar-eyes::after {
+    position: absolute; content: ""; top: 0; width: .075em; height: .09em; border-radius: 50%; background: #422e3e;
+}
+.avatar-eyes::before { left: 0; }
+.avatar-eyes::after { right: 0; }
+.avatar-mouth {
+    top: 65%; left: 50%; translate: -50% 0; width: .16em; height: .095em;
+    border-bottom: .032em solid #814838; border-radius: 0 0 50% 50%;
+}
+.avatar-glasses {
+    --frames: #3c3653;
+    inset: 36% 12% auto;
+    height: .17em;
+    background: linear-gradient(var(--frames), var(--frames)) center 47% / .115em .031em no-repeat;
+}
+.avatar-glasses::before, .avatar-glasses::after {
+    content: ""; position: absolute; inset-block: 0; width: 44%; border: .03em solid var(--frames); border-radius: 38%;
+    background: linear-gradient(145deg, #ffffff50, transparent 70%);
+}
+.avatar-glasses::before { left: 0; }
+.avatar-glasses::after { right: 0; }
+
+.portrait-woman .avatar-hair, .portrait-bridesmaid .avatar-hair, .portrait-teen-girl .avatar-hair { inset: 8% 10% 11%; }
+.portrait-woman .avatar-fringe, .portrait-bridesmaid .avatar-fringe { inset: 8% 17% 56%; transform: rotate(-18deg); }
+.portrait-bridesmaid .avatar-detail {
+    top: 11%; right: 17%; width: .13em; height: .13em; border-radius: 50%; background: #fbe4ab;
+    box-shadow: -.07em 0 #f4a1ba, .07em 0 #f4a1ba, 0 -.063em #f4a1ba, 0 .063em #f4a1ba;
+}
+.portrait-man .avatar-hair, .portrait-groom .avatar-hair, .portrait-teen-boy .avatar-hair { inset: 9% 15% 47%; }
+.portrait-man .avatar-face, .portrait-groom .avatar-face, .portrait-bald .avatar-face { border-radius: 42% 42% 35% 35%; }
+.portrait-man .avatar-fringe, .portrait-groom .avatar-fringe { inset: 8% 18% 63%; transform: rotate(12deg); }
+.portrait-groom .avatar-detail {
+    top: 5%; left: 38%; width: .26em; height: .19em; transform: rotate(-11deg);
+    background: linear-gradient(#343749 66%, #bd7d95 66%); border-radius: .04em .04em 0 0;
+}
+.portrait-groom .avatar-detail::after {
+    content: ""; position: absolute; left: -.05em; right: -.05em; bottom: -.032em; height: .055em;
+    border-radius: .04em; background: #343749;
+}
+.portrait-bald .avatar-face { inset: 15% 21% 12%; }
+.portrait-bald :is(.avatar-hair, .avatar-fringe), .portrait-older-man .avatar-fringe { display: none; }
+.portrait-older-woman .avatar-hair { inset: 7% 15% 27%; }
+.portrait-older-woman .avatar-hair::before {
+    content: ""; position: absolute; top: -.025em; right: .01em; width: .29em; height: .23em;
+    background: var(--hair-light); border: .025em solid var(--hair-dark); border-radius: 50%;
+}
+.portrait-older-woman .avatar-fringe { inset: 10% 17% 61%; }
+.portrait-older-man .avatar-face { inset: 14% 21% 12%; }
+.portrait-older-man .avatar-hair { inset: 26% 14% 27%; }
+.portrait-older-man .avatar-mouth {
+    width: .21em; height: .051em; top: 66%; background: #90828e; border: 0; border-radius: 50%;
+}
+.portrait-girl .avatar-hair, .portrait-boy .avatar-hair { inset: 16% 18% 30%; }
+.portrait-girl .avatar-face, .portrait-boy .avatar-face { inset: 29% 21% 12%; border-radius: 46%; }
+.portrait-girl .avatar-fringe, .portrait-boy .avatar-fringe { inset: 17% 20% 54%; }
+.portrait-girl .avatar-hair::before, .portrait-girl .avatar-hair::after {
+    content: ""; position: absolute; bottom: -.075em; width: .18em; height: .36em;
+    background: var(--hair-dark); border-radius: 50%;
+}
+.portrait-girl .avatar-hair::before { left: -.061em; transform: rotate(14deg); }
+.portrait-girl .avatar-hair::after { right: -.061em; transform: rotate(-14deg); }
+.portrait-boy .avatar-fringe { border-radius: 48% 59% 42% 30%; transform: rotate(5deg); }
+.portrait-teen-girl .avatar-fringe { inset: 8% 19% 46%; transform: rotate(-31deg); border-radius: 53% 54% 78% 25%; }
+.portrait-teen-boy .avatar-fringe { inset: 7% 17% 57%; transform: rotate(19deg); border-radius: 58% 49% 34% 76%; }
+
+.portrait-trigger {
+    display: flex; align-items: center; gap: 9px; width: 100%; margin-top: 9px; padding: 6px 9px;
+    background: #f7f8f2; color: var(--ink); border: 1px solid var(--line); border-radius: 9px; text-align: left;
+}
+.portrait-trigger:hover:not(:disabled) { background: #edf4e9; border-color: #b7c8b7; }
+.portrait-trigger > span:nth-child(2) { display: grid; min-width: 0; flex: 1; }
+.portrait-trigger strong { font-size: .875rem; }
+.portrait-trigger small { color: var(--muted); font-size: .8125rem; }
+.portrait-trigger > .icon { color: var(--green); }
+
+.portrait-picker { margin-block: 12px 0; }
+.portrait-picker-summary {
+    display: flex; align-items: center; gap: 10px; padding: 8px; background: #f4f6ed;
+    border: 1px solid #e1e6db; border-radius: 11px;
+}
+.portrait-picker-summary .avatar { --avatar-size: 42px; }
+.portrait-picker-summary p { display: grid; flex: 1; font-size: .875rem; line-height: 1.25; }
+.portrait-picker-summary p span { color: var(--muted); }
+.portrait-glasses { display: inline-flex; align-items: center; gap: 5px; font-size: .875rem; font-weight: 700; }
+.portrait-glasses input { margin: 0; width: 17px; height: 17px; accent-color: var(--green); }
+.portrait-filters { display: flex; flex-wrap: wrap; gap: 5px; margin-block: 12px 8px; }
+.portrait-filter {
+    padding: 4px 8px; background: #f8f8f2; color: var(--ink); border: 1px solid var(--line);
+    border-radius: 20px; font-weight: 650; font-size: .875rem;
+}
+.portrait-filter[aria-pressed="true"], .portrait-option[aria-pressed="true"] { background: #e7f2e3; border-color: #6d9d76; }
+.portrait-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+    gap: 6px; max-height: min(350px, 44vh); overflow: auto; overscroll-behavior: contain; padding: 4px;
+    scrollbar-gutter: stable; scrollbar-color: #b8c5b5 transparent;
+}
+.portrait-option {
+    display: grid; align-content: start; justify-items: center; gap: 4px; padding: 6px 4px; min-height: 80px;
+    background: #f8f8f2; color: var(--ink); border: 1px solid var(--line); border-radius: 9px;
+    font-size: .8125rem; font-weight: 700; overflow-wrap: anywhere;
+}
+.portrait-option .avatar { --avatar-size: 38px; }
+.portrait-option:hover, .portrait-filter:hover { border-color: #82a987; }
