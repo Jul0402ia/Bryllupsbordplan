@@ -33,17 +33,20 @@ public static class RoomGeometry
     public static RoomPoint StartingPosition(int tableCount) =>
         new(148 + (tableCount % 5) * 246, 115 + (tableCount / 5) * 190);
 
-    public static RoomPoint Fit(RoomPoint position, FurnitureLayout layout)
+    public static RoomPoint Fit(RoomPoint position, FurnitureLayout layout) =>
+        Fit(position, layout.HalfWidth, layout.HalfHeight);
+
+    internal static RoomPoint Fit(RoomPoint position, double halfWidth, double halfHeight)
     {
         if (!double.IsFinite(position.X) || !double.IsFinite(position.Y))
-            throw new PlanRuleException("Bordet skal placeres inden for lokalet.");
+            throw new PlanRuleException("Placeringen skal være inden for lokalet.");
 
-        if (layout.HalfWidth * 2 > Width || layout.HalfHeight * 2 > Height)
-            throw new PlanRuleException("Bordet eller gruppen er for stor til lokalet.");
+        if (halfWidth * 2 > Width || halfHeight * 2 > Height)
+            throw new PlanRuleException("Møblet eller gruppen er for stor til lokalet.");
 
         return new(
-            Math.Clamp(position.X, layout.HalfWidth, Width - layout.HalfWidth),
-            Math.Clamp(position.Y, layout.HalfHeight, Height - layout.HalfHeight));
+            Math.Clamp(position.X, halfWidth, Width - halfWidth),
+            Math.Clamp(position.Y, halfHeight, Height - halfHeight));
     }
 
     public static FurnitureLayout Create(TableShape shape, int capacity)

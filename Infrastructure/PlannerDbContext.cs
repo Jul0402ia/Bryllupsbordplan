@@ -10,6 +10,7 @@ public sealed class PlannerDbContext(DbContextOptions<PlannerDbContext> options)
     public DbSet<Guest> Guests => Set<Guest>();
     public DbSet<TableLink> TableLinks => Set<TableLink>();
     public DbSet<PlanRoom> RoomSettings => Set<PlanRoom>();
+    public DbSet<RoomDecoration> Decorations => Set<RoomDecoration>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -17,6 +18,8 @@ public sealed class PlannerDbContext(DbContextOptions<PlannerDbContext> options)
         room.Property(settings => settings.Id).ValueGeneratedNever();
         room.ToTable("RoomSettings", table => table.HasCheckConstraint("SingleRoom", "Id = 1"));
         room.HasData(new PlanRoom());
+
+        model.Entity<RoomDecoration>().Property(decoration => decoration.Id).ValueGeneratedNever();
 
         var tables = model.Entity<PlanTable>();
         tables.Ignore(table => table.Size);

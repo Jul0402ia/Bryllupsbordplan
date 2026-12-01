@@ -40,11 +40,13 @@ public sealed record PlanStatistics(int Guests, int Placed, int Tables, int Seat
     public int Available => Seats - Placed;
 }
 
+public sealed record DecorationView(Guid Id, DecorationKind Kind, RoomPoint Position, int Rotation, DecorationSize Size);
+
 public sealed record PlanSnapshot(
     IReadOnlyList<TableView> Tables, IReadOnlyList<GuestView> Guests, IReadOnlyList<TableGroupView> Groups,
-    RoomFloor Floor = RoomFloor.White)
+    RoomFloor Floor, IReadOnlyList<DecorationView> Decorations)
 {
-    public static PlanSnapshot Empty { get; } = new([], [], []);
+    public static PlanSnapshot Empty { get; } = new([], [], [], RoomFloor.White, []);
 
     public PlanStatistics Statistics => new(
         Guests.Count, Guests.Count(guest => guest.IsPlaced), Tables.Count, Tables.Sum(table => table.UsableSeats));
@@ -86,6 +88,9 @@ public sealed record PlanSnapshot(
         var tablesById = groups.SelectMany(group => group.Tables).ToDictionary(table => table.Id);
         var ordered = plan.Tables.OrderBy(table => table.CreatedAt).ThenBy(table => table.Id)
             .Select(table => tablesById[table.Id]).ToArray();
-        return new PlanSnapshot(ordered, guests, groups, plan.Floor);
+        var decorations = plan.Decorations.OrderBy(decoration => decoration.Id).Select(decoration => new DecorationView(
+            decoration.Id, decoration.Kind, new(decoration.X, decoration.Y), decoration.Rotation,
+            RoomDecoration.SizeFor(decoration.Kind))).ToArray();
+        return new PlanSnapshot(ordered, guests, groups, plan.Floor, decorations);
     }
 }
