@@ -170,7 +170,8 @@
                 <label for="guest-name">Tilføj en gæst</label>
                 <div class="add-guest-row">
                     <input id="guest-name" name="guestName" type="text" autocomplete="off" disabled="@Disabled"
-                           placeholder="Skriv gæstens navn" @bind="_newGuestName" @bind:event="oninput" />
+                           placeholder="Skriv gæstens navn" @bind="_newGuestName" @bind:event="oninput"
+                           @bind:after="ClearGuestFormError" />
                     <button class="button button-primary add-guest-button" type="submit" disabled="@Disabled"
                             aria-label="Tilføj gæst" title="Tilføj gæst"><Icon Name="plus" Size="21" /></button>
                 </div>

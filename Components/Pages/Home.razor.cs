@@ -95,6 +95,8 @@ public partial class Home : IAsyncDisposable
             _newGuestName = "";
     }
 
+    private void ClearGuestFormError() => _guestFormError = null;
+
     private void OpenNewTable()
     {
         _draftName = "";
