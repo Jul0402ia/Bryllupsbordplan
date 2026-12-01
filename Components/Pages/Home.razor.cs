@@ -1,0 +1,309 @@
+using System.Globalization;
+using Bryllupsbordplan.Application;
+using Bryllupsbordplan.Domain;
+using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
+
+namespace Bryllupsbordplan.Components.Pages;
+
+public partial class Home : IAsyncDisposable
+{
+    private enum DialogKind { None, AddTable, EditTable, DeleteTable, EditGuest, DeleteGuest }
+
+    [Inject] private PlanService Plans { get; set; } = default!;
+    [Inject] private IJSRuntime JS { get; set; } = default!;
+    [Inject] private ILogger<Home> Logger { get; set; } = default!;
+
+    private PlanSnapshot _plan = PlanSnapshot.Empty;
+    private readonly HashSet<Guid> _removedSeats = [];
+    private ElementReference _workspace;
+    private DotNetObjectReference<Home>? _reference;
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _drag;
+    private bool _interactive;
+    private bool _loading = true;
+    private bool _loadFailed;
+    private bool _saveFailed;
+    private bool _busy;
+    private Guid? _selectedGuestId;
+    private string _newGuestName = "";
+    private string? _guestFormError;
+    private string? _notice;
+    private string? _dialogError;
+    private DialogKind _dialog;
+    private TableView? _dialogTable;
+    private GuestView? _dialogGuest;
+    private string _draftName = "";
+    private string _draftCapacity = "8";
+    private TableShape _draftShape = TableShape.Round;
+
+    private bool Disabled => !_interactive || _loading || _loadFailed || _busy;
+    private GuestView? SelectedGuest => _plan.Guests.FirstOrDefault(guest => guest.Id == _selectedGuestId);
+
+    private int SeatsToRemove =>
+        _dialogTable is { } table && TryReadCapacity(out int capacity) && capacity is >= 1 and <= 20
+            ? Math.Max(0, table.Capacity - capacity)
+            : 0;
+
+    private string DialogTitle => _dialog switch
+    {
+        DialogKind.AddTable => "Tilføj et bord",
+        DialogKind.EditTable => "Rediger bord",
+        DialogKind.DeleteTable => "Slet bordet?",
+        DialogKind.EditGuest => "Rediger gæst",
+        DialogKind.DeleteGuest => "Slet gæsten?",
+        _ => ""
+    };
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        _reference = DotNetObjectReference.Create(this);
+        _module = await JS.InvokeAsync<IJSObjectReference>("import", "./planner.js");
+        _drag = await _module.InvokeAsync<IJSObjectReference>("initialize", _workspace, _reference);
+        _interactive = true;
+        StateHasChanged();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _loadFailed = false;
+        try
+        {
+            _plan = await Plans.LoadAsync();
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Could not load seating plan.");
+            _loadFailed = true;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task AddGuestAsync()
+    {
+        _guestFormError = null;
+        if (await ApplyAsync(() => Plans.AddGuestAsync(_newGuestName), error => _guestFormError = error))
+            _newGuestName = "";
+    }
+
+    private void OpenNewTable()
+    {
+        _draftName = "";
+        _draftShape = TableShape.Round;
+        _draftCapacity = "8";
+        _dialog = DialogKind.AddTable;
+    }
+
+    private void OpenEditTable(TableView table)
+    {
+        _dialogTable = table;
+        _draftName = table.Name;
+        _draftCapacity = table.Capacity.ToString(CultureInfo.InvariantCulture);
+        _dialog = DialogKind.EditTable;
+    }
+
+    private void OpenDeleteTable(TableView table)
+    {
+        _dialogTable = table;
+        _dialog = DialogKind.DeleteTable;
+    }
+
+    private void OpenEditGuest(GuestView guest)
+    {
+        _dialogGuest = guest;
+        _draftName = guest.Name;
+        _dialog = DialogKind.EditGuest;
+    }
+
+    private void OpenDeleteGuest(GuestView guest)
+    {
+        _dialogGuest = guest;
+        _dialog = DialogKind.DeleteGuest;
+    }
+
+    private void CloseDialog()
+    {
+        _dialog = DialogKind.None;
+        _dialogTable = null;
+        _dialogGuest = null;
+        _dialogError = null;
+        _removedSeats.Clear();
+    }
+
+    private void CapacityChanged(ChangeEventArgs args)
+    {
+        _draftCapacity = args.Value?.ToString() ?? "";
+        _removedSeats.Clear();
+        _dialogError = null;
+    }
+
+    private void ToggleRemovedSeat(Guid seatId, ChangeEventArgs args)
+    {
+        if (args.Value is true)
+            _removedSeats.Add(seatId);
+        else
+            _removedSeats.Remove(seatId);
+        _dialogError = null;
+    }
+
+    private bool TryReadCapacity(out int capacity) =>
+        int.TryParse(_draftCapacity.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out capacity);
+
+    private async Task SaveTableAsync()
+    {
+        if (!TryReadCapacity(out int capacity) || capacity is < 1 or > SeatingPlan.MaxSeatsPerTable)
+        {
+            _dialogError = "Antallet af stole skal være et helt tal mellem 1 og 20.";
+            return;
+        }
+
+        if (_dialogTable is { } table)
+        {
+            var removed = _removedSeats.ToArray();
+            await ApplyDialogAsync(() => Plans.EditTableAsync(table.Id, _draftName, capacity, removed));
+        }
+        else
+        {
+            await ApplyDialogAsync(() => Plans.AddTableAsync(_draftName, _draftShape, capacity));
+        }
+    }
+
+    private Task SaveGuestAsync() => _dialogGuest is { } guest
+        ? ApplyDialogAsync(() => Plans.RenameGuestAsync(guest.Id, _draftName))
+        : Task.CompletedTask;
+
+    private Task ConfirmDeleteAsync()
+    {
+        if (_dialogTable is { } table)
+            return ApplyDialogAsync(() => Plans.DeleteTableAsync(table.Id));
+        if (_dialogGuest is { } guest)
+            return ApplyDialogAsync(() => Plans.DeleteGuestAsync(guest.Id));
+        return Task.CompletedTask;
+    }
+
+    private async Task ApplyDialogAsync(Func<Task<PlanSnapshot>> change)
+    {
+        _dialogError = null;
+        if (await ApplyAsync(change, error => _dialogError = error))
+            CloseDialog();
+    }
+
+    private void PickGuest(GuestView guest) =>
+        _selectedGuestId = _selectedGuestId == guest.Id ? null : guest.Id;
+
+    private async Task PickSeatAsync(SeatView seat)
+    {
+        if (SelectedGuest is { } guest && guest.Id != seat.Guest?.Id)
+        {
+            await MoveGuestAsync(guest.Id, seat.Id);
+        }
+        else if (seat.Guest is { } occupant)
+        {
+            PickGuest(occupant);
+        }
+    }
+
+    private Task UnplaceSelectedAsync() => SelectedGuest is { IsPlaced: true } guest
+        ? MoveGuestAsync(guest.Id, null)
+        : Task.CompletedTask;
+
+    [JSInvokable]
+    public Task MoveTable(Guid tableId, double x, double y) =>
+        InvokeAsync(() => ApplyAsync(() => Plans.MoveTableAsync(tableId, x, y), ShowNotice));
+
+    [JSInvokable]
+    public Task DropGuest(Guid guestId, string? seatId, bool toUnplaced) => InvokeAsync(async () =>
+    {
+        if (Disabled)
+            return;
+
+        if (Guid.TryParse(seatId, out Guid chair))
+            await MoveGuestAsync(guestId, chair);
+        else if (toUnplaced)
+            await MoveGuestAsync(guestId, null);
+        else
+            ShowNotice("Slip gæsten på en ledig stol eller i området Ikke placeret.");
+
+        StateHasChanged();
+    });
+
+    private async Task MoveGuestAsync(Guid guestId, Guid? seatId)
+    {
+        if (await ApplyAsync(() => Plans.MoveGuestAsync(guestId, seatId), ShowNotice))
+            _selectedGuestId = null;
+
+        StateHasChanged();
+    }
+
+    private void ShowNotice(string message) => _notice = message;
+
+    private async Task<bool> ApplyAsync(Func<Task<PlanSnapshot>> change, Action<string> showError)
+    {
+        if (Disabled)
+            return false;
+
+        _notice = null;
+        _busy = true;
+        StateHasChanged();
+        try
+        {
+            _plan = await change();
+            _saveFailed = false;
+            if (SelectedGuest is null)
+                _selectedGuestId = null;
+            return true;
+        }
+        catch (PlanRuleException exception)
+        {
+            showError(exception.Message);
+            return false;
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Could not save seating plan change.");
+            _saveFailed = true;
+            showError("Ændringen kunne ikke gemmes. Prøv igen om et øjeblik.");
+            return false;
+        }
+        finally
+        {
+            _busy = false;
+            StateHasChanged();
+        }
+    }
+
+    private static string ShapeName(TableShape shape) => shape switch
+    {
+        TableShape.Round => "Rundt",
+        TableShape.Square => "Firkantet",
+        _ => "Rektangulært"
+    };
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_drag is not null)
+            {
+                await _drag.InvokeVoidAsync("dispose");
+                await _drag.DisposeAsync();
+            }
+            if (_module is not null)
+                await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { }
+        finally
+        {
+            _reference?.Dispose();
+        }
+    }
+}

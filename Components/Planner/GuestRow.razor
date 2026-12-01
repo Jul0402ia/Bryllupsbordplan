@@ -1,0 +1,35 @@
+<li class="guest-row">
+    <button class="guest-handle @(Selected ? "guest-selected" : "")" type="button" disabled="@Disabled"
+            data-drag-guest="@Guest.Id" data-guest-name="@Guest.Name" aria-pressed="@Selected"
+            aria-label="@Label" title="@Label" @onclick="() => Pick.InvokeAsync(Guest)">
+        <span class="grip"><Icon Name="grip" Size="15" /></span>
+        <Avatar GuestId="@Guest.Id" />
+        <span class="guest-info">
+            <strong>@Guest.Name</strong>
+            <span>@(Guest.IsPlaced ? $"{Guest.TableName} · Stol {Guest.SeatNumber}" : "Ikke placeret")</span>
+        </span>
+    </button>
+    <div class="row-actions">
+        <button class="icon-button" disabled="@Disabled" type="button" aria-label="Rediger @Guest.Name"
+                title="Rediger navn" @onclick="() => Edit.InvokeAsync(Guest)">
+            <Icon Name="edit" Size="17" />
+        </button>
+        <button class="icon-button danger-quiet" disabled="@Disabled" type="button" aria-label="Slet @Guest.Name"
+                title="Slet gæst" @onclick="() => Delete.InvokeAsync(Guest)">
+            <Icon Name="trash" Size="17" />
+        </button>
+    </div>
+</li>
+
+@code {
+    [Parameter, EditorRequired] public GuestView Guest { get; set; } = default!;
+    [Parameter] public bool Selected { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback<GuestView> Pick { get; set; }
+    [Parameter] public EventCallback<GuestView> Edit { get; set; }
+    [Parameter] public EventCallback<GuestView> Delete { get; set; }
+
+    private string Label => Guest.IsPlaced
+        ? $"{Guest.Name}, placeret ved {Guest.TableName}, stol {Guest.SeatNumber}"
+        : $"{Guest.Name}, ikke placeret";
+}

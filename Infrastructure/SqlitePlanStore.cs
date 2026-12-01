@@ -1,0 +1,52 @@
+using Bryllupsbordplan.Application;
+using Bryllupsbordplan.Domain;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+
+namespace Bryllupsbordplan.Infrastructure;
+
+public sealed class SqlitePlanStore(IDbContextFactory<PlannerDbContext> contextFactory) : IPlanStore
+{
+    public async Task<SeatingPlan> ReadAsync()
+    {
+        await using var db = await contextFactory.CreateDbContextAsync();
+        await db.Database.OpenConnectionAsync();
+        var connection = (SqliteConnection)db.Database.GetDbConnection();
+
+        // Both queries see the same saved state, without reserving the SQLite writer lock.
+        await using var transaction = connection.BeginTransaction(deferred: true);
+        await db.Database.UseTransactionAsync(transaction);
+        var tables = await db.Tables.AsNoTracking().Include(table => table.Seats).ToArrayAsync();
+        var guests = await db.Guests.AsNoTracking().ToArrayAsync();
+        await transaction.CommitAsync();
+        return new SeatingPlan(tables, guests);
+    }
+
+    public async Task<SeatingPlan> UpdateAsync(Action<SeatingPlan> change)
+    {
+        await using var db = await contextFactory.CreateDbContextAsync();
+        // SQLite reserves the writer lock before domain rules read the current assignments.
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var tables = await db.Tables.Include(table => table.Seats).ToArrayAsync();
+        var seats = tables.SelectMany(table => table.Seats).ToArray();
+        var guests = await db.Guests.ToArrayAsync();
+        var plan = new SeatingPlan(tables, guests);
+
+        change(plan);
+
+        Sync(db.Tables, tables, plan.Tables);
+        Sync(db.Seats, seats, plan.Tables.SelectMany(table => table.Seats).ToArray());
+        Sync(db.Guests, guests, plan.Guests);
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return plan;
+    }
+
+    private static void Sync<TEntity>(
+        DbSet<TEntity> set, IReadOnlyCollection<TEntity> before, IReadOnlyCollection<TEntity> after)
+        where TEntity : class
+    {
+        set.RemoveRange(before.Except(after));
+        set.AddRange(after.Except(before));
+    }
+}

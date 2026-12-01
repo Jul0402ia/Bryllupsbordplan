@@ -1,0 +1,9 @@
+<span class="avatar tone-@Tone" aria-hidden="true">
+    <span class="avatar-head"></span>
+    <span class="avatar-body"></span>
+</span>
+
+@code {
+    [Parameter, EditorRequired] public Guid GuestId { get; set; }
+    private int Tone => (int)((uint)GuestId.GetHashCode() % 6);
+}

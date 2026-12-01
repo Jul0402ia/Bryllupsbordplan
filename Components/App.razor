@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f7f6f0" />
+    <base href="/" />
+    <ResourcePreloader />
+    <link rel="icon" href="@Assets["favicon.svg"]" />
+    <link rel="stylesheet" href="@Assets["app.css"]" />
+    <ImportMap />
+    <HeadOutlet @rendermode="InteractiveServer" />
+</head>
+<body>
+    <Routes @rendermode="InteractiveServer" />
+    <div id="blazor-error-ui" role="alert">
+        Forbindelsen til bordplanen er afbrudt. <a href="">Genindlæs siden</a>
+    </div>
+    <div id="components-reconnect-modal" role="alert">
+        <span class="reconnect-show">Forbindelsen er afbrudt. Forsøger at oprette forbindelse igen …</span>
+        <span class="reconnect-failed">Forbindelsen til bordplanen er afbrudt. <a href="">Genindlæs siden</a></span>
+    </div>
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+</body>
+</html>

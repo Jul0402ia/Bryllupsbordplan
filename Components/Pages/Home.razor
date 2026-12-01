@@ -1,0 +1,354 @@
+@page "/"
+
+<PageTitle>Bryllupsbordplan</PageTitle>
+
+<header class="site-header">
+    <div class="page-width header-inner">
+        <div class="brand">
+            <span class="brand-flower"><Icon Name="flower" Size="30" /></span>
+            <span>Bryllupsbordplan</span>
+        </div>
+        <div class="save-status @(_saveFailed ? "save-error" : "")" role="status">
+            @if (_busy || _loading)
+            {
+                <span class="spinner" aria-hidden="true"></span>
+                <span>@(_busy ? "Gemmer …" : "Indlæser …")</span>
+            }
+            else if (_saveFailed || _loadFailed)
+            {
+                <Icon Name="alert" Size="17" />
+                <span>@(_loadFailed ? "Kunne ikke indlæse" : "Kunne ikke gemme")</span>
+            }
+            else
+            {
+                <Icon Name="check" Size="17" />
+                <span>Gemt automatisk</span>
+            }
+        </div>
+    </div>
+</header>
+
+<main class="page-width main">
+    <div class="page-intro">
+        <h1>Din bordplan</h1>
+        <p>Indret lokalet, og træk gæsterne hen til deres pladser.</p>
+    </div>
+
+    @if (_loadFailed)
+    {
+        <section class="panel load-error" role="alert">
+            <h2>Bordplanen kunne ikke indlæses</h2>
+            <p>Prøv at indlæse den igen om et øjeblik.</p>
+            <button type="button" class="button button-primary" @onclick="LoadAsync">Prøv igen</button>
+        </section>
+    }
+
+    <section class="overview" aria-label="Overblik over bordplanen">
+        <div class="stat-card">
+            <span class="stat-icon stat-rose"><Icon Name="users" /></span>
+            <div class="stat-copy">
+                <span>Gæster</span>
+                <strong data-stat="guests">@_plan.Statistics.Guests</strong>
+                <span class="stat-details">@_plan.Statistics.Placed placeret · @_plan.Statistics.Unplaced mangler</span>
+            </div>
+        </div>
+        <div class="stat-card">
+            <span class="stat-icon stat-honey"><Icon Name="table" /></span>
+            <div class="stat-copy">
+                <span>Borde</span>
+                <strong data-stat="tables">@_plan.Statistics.Tables</strong>
+                <span class="stat-details">Ud af @SeatingPlan.MaxTables mulige</span>
+            </div>
+        </div>
+        <div class="stat-card">
+            <span class="stat-icon stat-lilac"><Icon Name="grid" /></span>
+            <div class="stat-copy">
+                <span>Siddepladser</span>
+                <strong data-stat="seats">@_plan.Statistics.Seats</strong>
+                <span class="stat-details">@_plan.Statistics.Placed optaget</span>
+            </div>
+        </div>
+        <div class="stat-card">
+            <span class="stat-icon stat-sage"><Icon Name="chair" /></span>
+            <div class="stat-copy">
+                <span>Ledige stole</span>
+                <strong data-stat="available">@_plan.Statistics.Available</strong>
+            </div>
+        </div>
+    </section>
+
+    <div class="workspace" @ref="_workspace">
+        <div class="left-column">
+            <section class="panel room-panel" aria-labelledby="room-heading">
+                <div class="panel-heading">
+                    <div class="panel-title">
+                        <span class="panel-icon room-icon"><Icon Name="grid" Size="21" /></span>
+                        <div>
+                            <h2 id="room-heading">Lokalet</h2>
+                            <p>Træk i bordene for at flytte dem</p>
+                        </div>
+                    </div>
+                    <button class="button button-primary" type="button" disabled="@Disabled" @onclick="OpenNewTable">
+                        <Icon Name="plus" Size="19" /> Tilføj bord
+                    </button>
+                </div>
+                <RoomBoard Tables="_plan.Tables" Disabled="Disabled" SelectedGuestId="_selectedGuestId"
+                           EditTable="OpenEditTable" PickSeat="PickSeatAsync" />
+                <div class="room-footer">
+                    <div class="legend">
+                        <span><i class="legend-free" aria-hidden="true"></i> Ledig stol</span>
+                        <span><i class="legend-occupied" aria-hidden="true"></i> Placeret gæst</span>
+                    </div>
+                    @if (SelectedGuest is { } selected)
+                    {
+                        <div class="selection-hint" role="status">
+                            <span>Vælg en stol til <strong>@selected.Name</strong></span>
+                            <button type="button" class="icon-button" aria-label="Fravælg gæst" title="Fravælg gæst"
+                                    @onclick="() => _selectedGuestId = null"><Icon Name="close" Size="15" /></button>
+                        </div>
+                    }
+                    else
+                    {
+                        <span class="room-tip"><Icon Name="cursor" Size="17" /> Slip en gæst på en ledig stol</span>
+                    }
+                </div>
+            </section>
+
+            <section class="panel table-panel" aria-labelledby="table-heading">
+                <div class="panel-heading">
+                    <div class="panel-title">
+                        <span class="panel-icon table-icon"><Icon Name="table" Size="21" /></span>
+                        <h2 id="table-heading">Borde</h2>
+                    </div>
+                    <span class="counter">@_plan.Tables.Count / @SeatingPlan.MaxTables</span>
+                </div>
+                @if (_plan.Tables.Count == 0)
+                {
+                    <p class="table-empty">Dine borde vises her, når du tilføjer dem.</p>
+                }
+                else
+                {
+                    <ul class="table-list">
+                        @foreach (var table in _plan.Tables)
+                        {
+                            <li class="table-row" @key="table.Id" data-table-row="@table.Id">
+                                <span class="table-miniature shape-@table.Shape.ToString().ToLowerInvariant()" aria-hidden="true"></span>
+                                <div class="table-row-info">
+                                    <strong title="@table.Name">@table.Name</strong>
+                                    <span>@table.Capacity stole · @table.Occupied optaget · @table.Available ledige</span>
+                                </div>
+                                @if (table.Available == 0)
+                                {
+                                    <span class="full-table">Fuldt</span>
+                                }
+                                <div class="row-actions">
+                                    <button type="button" class="icon-button" disabled="@Disabled" aria-label="Rediger bordet @table.Name"
+                                            title="Rediger bord" @onclick="() => OpenEditTable(table)">
+                                        <Icon Name="edit" Size="17" />
+                                    </button>
+                                    <button type="button" class="icon-button danger-quiet" disabled="@Disabled" aria-label="Slet bordet @table.Name"
+                                            title="Slet bord" @onclick="() => OpenDeleteTable(table)">
+                                        <Icon Name="trash" Size="17" />
+                                    </button>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+        </div>
+
+        <aside class="panel guest-panel" aria-labelledby="guest-heading">
+            <div class="panel-heading">
+                <div class="panel-title">
+                    <span class="panel-icon guest-icon"><Icon Name="users" Size="21" /></span>
+                    <h2 id="guest-heading">Gæster</h2>
+                </div>
+                <span class="counter">@_plan.Guests.Count</span>
+            </div>
+            <form class="add-guest-form" @onsubmit="AddGuestAsync" @onsubmit:preventDefault>
+                <label for="guest-name">Tilføj en gæst</label>
+                <div class="add-guest-row">
+                    <input id="guest-name" name="guestName" type="text" autocomplete="off" disabled="@Disabled"
+                           placeholder="Skriv gæstens navn" @bind="_newGuestName" @bind:event="oninput" />
+                    <button class="button button-primary add-guest-button" type="submit" disabled="@Disabled"
+                            aria-label="Tilføj gæst" title="Tilføj gæst"><Icon Name="plus" Size="21" /></button>
+                </div>
+                @if (_guestFormError is not null)
+                {
+                    <p class="inline-error" role="alert">@_guestFormError</p>
+                }
+            </form>
+
+            <section class="unplaced-section" aria-labelledby="unplaced-heading">
+                <div class="list-heading">
+                    <h3 id="unplaced-heading">Ikke placeret</h3>
+                    <span class="counter">@_plan.Statistics.Unplaced</span>
+                </div>
+                <div class="unplaced-zone" data-drop-unplaced>
+                    @if (_plan.Statistics.Unplaced == 0)
+                    {
+                        <div class="guests-empty">
+                            <span class="guest-empty-icon"><Icon Name="person" Size="25" /></span>
+                            <span>@(_plan.Guests.Count == 0 ? "Ingen gæster endnu" : "Alle gæster har en plads")</span>
+                            <small>@(_plan.Statistics.Placed > 0
+                                ? "Slip en gæst her for at frigive stolen."
+                                : "Gæster uden en stol vises her.")</small>
+                        </div>
+                    }
+                    else
+                    {
+                        <ul class="guest-list" aria-label="Ikke placerede gæster">
+                            @foreach (var guest in _plan.Guests.Where(guest => !guest.IsPlaced))
+                            {
+                                <GuestRow @key="guest.Id" Guest="guest" Disabled="Disabled" Selected="@(_selectedGuestId == guest.Id)"
+                                          Pick="PickGuest" Edit="OpenEditGuest" Delete="OpenDeleteGuest" />
+                            }
+                        </ul>
+                    }
+                    @if (SelectedGuest is { IsPlaced: true })
+                    {
+                        <button class="button button-secondary unplace-button" type="button" disabled="@Disabled"
+                                @onclick="UnplaceSelectedAsync">Fjern placering</button>
+                    }
+                </div>
+            </section>
+
+            <section class="placed-section" aria-labelledby="placed-heading">
+                <div class="list-heading">
+                    <h3 id="placed-heading">Placeret</h3>
+                    <span class="counter">@_plan.Statistics.Placed</span>
+                </div>
+                @if (_plan.Statistics.Placed == 0)
+                {
+                    <p class="placed-empty">Gæster med en stol vises her.</p>
+                }
+                else
+                {
+                    <ul class="guest-list placed-list" aria-label="Placerede gæster">
+                        @foreach (var guest in _plan.Guests.Where(guest => guest.IsPlaced))
+                        {
+                            <GuestRow @key="guest.Id" Guest="guest" Disabled="Disabled" Selected="@(_selectedGuestId == guest.Id)"
+                                      Pick="PickGuest" Edit="OpenEditGuest" Delete="OpenDeleteGuest" />
+                        }
+                    </ul>
+                }
+            </section>
+        </aside>
+    </div>
+</main>
+
+@if (_notice is not null)
+{
+    <div class="notice" role="alert">
+        <Icon Name="alert" Size="22" />
+        <span>@_notice</span>
+        <button type="button" class="icon-button" title="Luk besked" aria-label="Luk besked"
+                @onclick="() => _notice = null"><Icon Name="close" Size="17" /></button>
+    </div>
+}
+
+@if (_dialog != DialogKind.None)
+{
+    <PlannerDialog Title="@DialogTitle" Busy="_busy" Close="CloseDialog">
+        @if (_dialog is DialogKind.AddTable or DialogKind.EditTable)
+        {
+            <form class="editor" @onsubmit="SaveTableAsync" @onsubmit:preventDefault novalidate>
+                <label for="table-name">Bordnavn</label>
+                <input id="table-name" @bind="_draftName" @bind:event="oninput" placeholder="F.eks. Familie" autofocus />
+                @if (_dialog == DialogKind.AddTable)
+                {
+                    <fieldset class="shape-field">
+                        <legend>Bordform</legend>
+                        <div class="shape-options">
+                            @foreach (var shape in Enum.GetValues<TableShape>())
+                            {
+                                <label class="shape-option">
+                                    <input type="radio" name="tableShape" value="@shape" checked="@(_draftShape == shape)"
+                                           @onchange="() => _draftShape = shape" />
+                                    <span class="shape-option-face">
+                                        <span class="shape-swatch shape-@shape.ToString().ToLowerInvariant()" aria-hidden="true"></span>
+                                        <span>@ShapeName(shape)</span>
+                                    </span>
+                                </label>
+                            }
+                        </div>
+                    </fieldset>
+                }
+                <label for="table-capacity">Antal stole</label>
+                <input id="table-capacity" type="number" min="1" max="20" step="1" inputmode="numeric"
+                       value="@_draftCapacity" @oninput="CapacityChanged" aria-describedby="seat-range" />
+                <small class="field-help" id="seat-range">Fra 1 til 20 stole</small>
+                @if (_dialogTable is { } editing && SeatsToRemove > 0)
+                {
+                    <fieldset class="remove-seats">
+                        <legend>Vælg @SeatsToRemove @(SeatsToRemove == 1 ? "stol" : "stole") at fjerne</legend>
+                        <p>@_removedSeats.Count af @SeatsToRemove valgt. En optaget stol kan fjernes, når gæsten er flyttet.</p>
+                        <div class="chair-options">
+                            @foreach (var seat in editing.Seats)
+                            {
+                                <label class="chair-option" title="@(seat.Guest is { } occupant ? $"Stol {seat.Number} · {occupant.Name}" : $"Stol {seat.Number} · Ledig")">
+                                    <input type="checkbox" checked="@_removedSeats.Contains(seat.Id)"
+                                           disabled="@(seat.Guest is not null || (_removedSeats.Count >= SeatsToRemove && !_removedSeats.Contains(seat.Id)))"
+                                           @onchange="args => ToggleRemovedSeat(seat.Id, args)"
+                                           aria-label="@(seat.Guest is { } guest ? $"Stol {seat.Number}, optaget af {guest.Name}" : $"Stol {seat.Number}, ledig")" />
+                                    <span>@seat.Number</span>
+                                </label>
+                            }
+                        </div>
+                    </fieldset>
+                }
+                @if (_dialogError is not null)
+                {
+                    <p class="inline-error" role="alert">@_dialogError</p>
+                }
+                <div class="dialog-actions">
+                    <button type="button" class="button button-secondary" disabled="@_busy" @onclick="CloseDialog">Annuller</button>
+                    <button class="button button-primary" type="submit" disabled="@_busy">@(_dialog == DialogKind.AddTable ? "Opret bord" : "Gem ændringer")</button>
+                </div>
+            </form>
+        }
+        else if (_dialog == DialogKind.EditGuest)
+        {
+            <form class="editor" @onsubmit="SaveGuestAsync" @onsubmit:preventDefault novalidate>
+                <label for="edit-guest-name">Gæstens navn</label>
+                <input id="edit-guest-name" @bind="_draftName" @bind:event="oninput" autofocus />
+                @if (_dialogError is not null)
+                {
+                    <p class="inline-error" role="alert">@_dialogError</p>
+                }
+                <div class="dialog-actions">
+                    <button type="button" class="button button-secondary" disabled="@_busy" @onclick="CloseDialog">Annuller</button>
+                    <button class="button button-primary" type="submit" disabled="@_busy">Gem ændringer</button>
+                </div>
+            </form>
+        }
+        else
+        {
+            <div class="confirm-content">
+                @if (_dialogTable is { } deleting)
+                {
+                    <p>Bordet <strong>@deleting.Name</strong> og dets stole fjernes fra lokalet.</p>
+                    @if (deleting.Occupied > 0)
+                    {
+                        <p>@deleting.Occupied @(deleting.Occupied == 1 ? "gæst bliver" : "gæster bliver") flyttet til <strong>Ikke placeret</strong>.</p>
+                    }
+                }
+                else if (_dialogGuest is { } removing)
+                {
+                    <p><strong>@removing.Name</strong> fjernes fra gæstelisten.@(removing.IsPlaced ? " Gæstens stol bliver ledig." : "")</p>
+                }
+                @if (_dialogError is not null)
+                {
+                    <p class="inline-error" role="alert">@_dialogError</p>
+                }
+                <div class="dialog-actions">
+                    <button type="button" class="button button-secondary" autofocus disabled="@_busy" @onclick="CloseDialog">Annuller</button>
+                    <button type="button" class="button button-danger" disabled="@_busy" @onclick="ConfirmDeleteAsync">
+                        @(_dialog == DialogKind.DeleteTable ? "Slet bord" : "Slet gæst")
+                    </button>
+                </div>
+            </div>
+        }
+    </PlannerDialog>
+}
