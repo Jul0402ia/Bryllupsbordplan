@@ -8,6 +8,7 @@ public sealed class PlannerDbContext(DbContextOptions<PlannerDbContext> options)
     public DbSet<PlanTable> Tables => Set<PlanTable>();
     public DbSet<Seat> Seats => Set<Seat>();
     public DbSet<Guest> Guests => Set<Guest>();
+    public DbSet<TableLink> TableLinks => Set<TableLink>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -17,6 +18,16 @@ public sealed class PlannerDbContext(DbContextOptions<PlannerDbContext> options)
         tables.HasMany(table => table.Seats).WithOne()
             .HasForeignKey(seat => seat.TableId).OnDelete(DeleteBehavior.Cascade);
         tables.Navigation(table => table.Seats).UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        var links = model.Entity<TableLink>();
+        links.HasKey(link => link.LeftTableId);
+        links.Property(link => link.LeftTableId).ValueGeneratedNever();
+        links.HasIndex(link => link.RightTableId).IsUnique();
+        links.HasOne<PlanTable>().WithOne().HasForeignKey<TableLink>(link => link.LeftTableId)
+            .OnDelete(DeleteBehavior.Cascade);
+        links.HasOne<PlanTable>().WithOne().HasForeignKey<TableLink>(link => link.RightTableId)
+            .OnDelete(DeleteBehavior.Cascade);
+        links.ToTable("TableLinks", table => table.HasCheckConstraint("DifferentTables", "LeftTableId <> RightTableId"));
 
         var seats = model.Entity<Seat>();
         seats.Property(seat => seat.Id).ValueGeneratedNever();

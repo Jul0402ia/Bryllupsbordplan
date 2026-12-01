@@ -8,7 +8,7 @@ namespace Bryllupsbordplan.Components.Pages;
 
 public partial class Home : IAsyncDisposable
 {
-    private enum DialogKind { None, AddTable, EditTable, DeleteTable, PickAppearance, EditGuest, DeleteGuest }
+    private enum DialogKind { None, AddTable, EditTable, DeleteTable, JoinTables, PickAppearance, EditGuest, DeleteGuest }
 
     [Inject] private PlanService Plans { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
@@ -38,6 +38,7 @@ public partial class Home : IAsyncDisposable
     private GuestAppearance _draftAppearance;
     private string _draftCapacity = "8";
     private TableShape _draftShape = TableShape.Round;
+    private string? _draftColor;
 
     private bool Disabled => !_interactive || _loading || _loadFailed || _busy;
     private GuestView? SelectedGuest => _plan.Guests.FirstOrDefault(guest => guest.Id == _selectedGuestId);
@@ -52,6 +53,7 @@ public partial class Home : IAsyncDisposable
         DialogKind.AddTable => "Tilføj et bord",
         DialogKind.EditTable => "Rediger bord",
         DialogKind.DeleteTable => "Slet bordet?",
+        DialogKind.JoinTables => "Sæt i forlængelse",
         DialogKind.PickAppearance => "Vælg en emoji",
         DialogKind.EditGuest => "Rediger gæst",
         DialogKind.DeleteGuest => "Slet gæsten?",
@@ -107,6 +109,7 @@ public partial class Home : IAsyncDisposable
     {
         _draftName = "";
         _draftShape = TableShape.Round;
+        _draftColor = null;
         _draftCapacity = "8";
         _dialog = DialogKind.AddTable;
     }
@@ -115,6 +118,8 @@ public partial class Home : IAsyncDisposable
     {
         _dialogTable = table;
         _draftName = table.Name;
+        _draftShape = table.Shape;
+        _draftColor = table.Color;
         _draftCapacity = table.Capacity.ToString(CultureInfo.InvariantCulture);
         _dialog = DialogKind.EditTable;
     }
@@ -158,6 +163,9 @@ public partial class Home : IAsyncDisposable
         _dialogGuest = null;
         _dialogError = null;
         _removedSeats.Clear();
+        _joinRequest++;
+        _checkingJoin = false;
+        _joinPreview = null;
     }
 
     private void CapacityChanged(ChangeEventArgs args)
@@ -190,13 +198,17 @@ public partial class Home : IAsyncDisposable
         if (_dialogTable is { } table)
         {
             var removed = _removedSeats.ToArray();
-            await ApplyDialogAsync(() => Plans.EditTableAsync(table.Id, _draftName, capacity, removed));
+            await ApplyDialogAsync(() => Plans.EditTableAsync(table.Id, _draftName, capacity, removed, _draftColor));
         }
         else
         {
-            await ApplyDialogAsync(() => Plans.AddTableAsync(_draftName, _draftShape, capacity));
+            await ApplyDialogAsync(() => Plans.AddTableAsync(_draftName, _draftShape, capacity, _draftColor));
         }
     }
+
+    private static string ChairDescription(SeatView seat) => seat.Guest is { } guest
+        ? $"Stol {seat.Number}, optaget af {guest.Name}"
+        : $"Stol {seat.Number}, {(seat.IsActive ? "ledig" : "skjult ved samlingen")}";
 
     private Task SaveGuestAsync() => _dialogGuest is { } guest
         ? ApplyDialogAsync(() => Plans.EditGuestAsync(guest.Id, _draftName, _draftAppearance))

@@ -88,11 +88,17 @@
                             <p>Træk i bordene for at flytte dem</p>
                         </div>
                     </div>
-                    <button class="button button-primary" type="button" disabled="@Disabled" @onclick="OpenNewTable">
-                        <Icon Name="plus" Size="19" /> Tilføj bord
-                    </button>
+                    <div class="room-actions">
+                        <button class="button button-secondary" type="button" disabled="@(Disabled || JoinableRows.Count < 2)"
+                                title="Sæt firkantede eller rektangulære borde i forlængelse" @onclick="OpenJoinAsync">
+                            Sæt i forlængelse
+                        </button>
+                        <button class="button button-primary" type="button" disabled="@Disabled" @onclick="OpenNewTable">
+                            <Icon Name="plus" Size="19" /> Tilføj bord
+                        </button>
+                    </div>
                 </div>
-                <RoomBoard Tables="_plan.Tables" Disabled="Disabled" SelectedGuestId="_selectedGuestId"
+                <RoomBoard Rows="_plan.Rows" Disabled="Disabled" SelectedGuestId="_selectedGuestId"
                            EditTable="OpenEditTable" PickSeat="PickSeatAsync" />
                 <div class="room-footer">
                     <div class="legend">
@@ -128,16 +134,37 @@
                 }
                 else
                 {
+                    @foreach (var row in _plan.Rows.Where(row => row.IsJoined))
+                    {
+                        <div class="table-connections" @key="row.Id">
+                            <strong>@row.Name</strong>
+                            <div>
+                                @foreach (var (left, right) in row.Tables.Zip(row.Tables.Skip(1)))
+                                {
+                                    <button type="button" class="button button-secondary split-tables" disabled="@Disabled"
+                                            @onclick="() => SplitTablesAsync(left.Id, right.Id)">
+                                        Del mellem @left.Name og @right.Name
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                    }
                     <ul class="table-list">
                         @foreach (var table in _plan.Tables)
                         {
                             <li class="table-row" @key="table.Id" data-table-row="@table.Id">
-                                <span class="table-miniature shape-@table.Shape.ToString().ToLowerInvariant()" aria-hidden="true"></span>
+                                <span class="table-miniature shape-@table.Shape.ToString().ToLowerInvariant()"
+                                      style="@TableVisuals.ColorStyle(table.Color)" aria-hidden="true"></span>
                                 <div class="table-row-info">
                                     <strong title="@table.Name">@table.Name</strong>
-                                    <span>@table.Capacity stole · @table.Occupied optaget · @table.Available ledige</span>
+                                    <span>@table.UsableSeats stole · @table.Occupied optaget · @table.Available ledige
+                                        @if (table.Capacity > table.UsableSeats)
+                                        {
+                                            <text> · @(table.Capacity - table.UsableSeats) skjult</text>
+                                        }
+                                    </span>
                                 </div>
-                                @if (table.Available == 0)
+                                @if (table.Available == 0 && table.UsableSeats > 0)
                                 {
                                     <span class="full-table">Fuldt</span>
                                 }
@@ -282,6 +309,13 @@
                         </div>
                     </fieldset>
                 }
+                <label for="table-color">Bordfarve</label>
+                <div class="table-color-control">
+                    <input type="color" id="table-color" value="@(_draftColor ?? TableVisuals.DefaultColor(_draftShape))"
+                           @onchange="args => _draftColor = args.Value?.ToString()" />
+                    <button type="button" class="button button-secondary" disabled="@(_draftColor is null || _busy)"
+                            @onclick="() => _draftColor = null">Brug standardfarve</button>
+                </div>
                 <label for="table-capacity">Antal stole</label>
                 <input id="table-capacity" type="number" min="1" max="20" step="1" inputmode="numeric"
                        value="@_draftCapacity" @oninput="CapacityChanged" aria-describedby="seat-range" />
@@ -294,11 +328,11 @@
                         <div class="chair-options">
                             @foreach (var seat in editing.Seats)
                             {
-                                <label class="chair-option" title="@(seat.Guest is { } occupant ? $"Stol {seat.Number} · {occupant.Name}" : $"Stol {seat.Number} · Ledig")">
+                                <label class="chair-option" title="@ChairDescription(seat)">
                                     <input type="checkbox" checked="@_removedSeats.Contains(seat.Id)"
                                            disabled="@(seat.Guest is not null || (_removedSeats.Count >= SeatsToRemove && !_removedSeats.Contains(seat.Id)))"
                                            @onchange="args => ToggleRemovedSeat(seat.Id, args)"
-                                           aria-label="@(seat.Guest is { } guest ? $"Stol {seat.Number}, optaget af {guest.Name}" : $"Stol {seat.Number}, ledig")" />
+                                           aria-label="@ChairDescription(seat)" />
                                     <span>@seat.Number</span>
                                 </label>
                             }
@@ -312,6 +346,55 @@
                 <div class="dialog-actions">
                     <button type="button" class="button button-secondary" disabled="@_busy" @onclick="CloseDialog">Annuller</button>
                     <button class="button button-primary" type="submit" disabled="@_busy">@(_dialog == DialogKind.AddTable ? "Opret bord" : "Gem ændringer")</button>
+                </div>
+            </form>
+        }
+        else if (_dialog == DialogKind.JoinTables)
+        {
+            <form class="editor" @onsubmit="ConfirmJoinAsync" @onsubmit:preventDefault>
+                <label for="join-left">Til venstre</label>
+                <select id="join-left" @bind="_joinLeft" @bind:after="UpdateJoinPreviewAsync" disabled="@(_checkingJoin || _busy)">
+                    @foreach (var row in JoinableRows)
+                    {
+                        <option value="@row.Id">@row.Name</option>
+                    }
+                </select>
+                <label for="join-right">Til højre</label>
+                <select id="join-right" @bind="_joinRight" @bind:after="UpdateJoinPreviewAsync" disabled="@(_checkingJoin || _busy)">
+                    @foreach (var row in JoinableRows)
+                    {
+                        <option value="@row.Id">@row.Name</option>
+                    }
+                </select>
+                <div class="join-impact" aria-live="polite">
+                    @if (_checkingJoin)
+                    {
+                        <p>Kontrollerer pladser …</p>
+                    }
+                    else if (_joinPreview is { Count: > 0 } guests)
+                    {
+                        <p>Ved bekræftelse flyttes disse gæster til <strong>Ikke placeret</strong>.</p>
+                        <ul>
+                            @foreach (var guest in guests)
+                            {
+                                <li>@guest.Name</li>
+                            }
+                        </ul>
+                    }
+                    else if (_joinPreview is not null)
+                    {
+                        <p>Stolene ved samlingen skjules.</p>
+                    }
+                </div>
+                @if (_dialogError is not null)
+                {
+                    <p class="inline-error" role="alert">@_dialogError</p>
+                }
+                <div class="dialog-actions">
+                    <button type="button" class="button button-secondary" disabled="@_busy" @onclick="CloseDialog">Annuller</button>
+                    <button type="submit" class="button button-primary" disabled="@(_busy || _checkingJoin || _joinPreview is null)">
+                        Bekræft samling
+                    </button>
                 </div>
             </form>
         }

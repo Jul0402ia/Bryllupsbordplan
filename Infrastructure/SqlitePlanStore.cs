@@ -13,13 +13,14 @@ public sealed class SqlitePlanStore(IDbContextFactory<PlannerDbContext> contextF
         await db.Database.OpenConnectionAsync();
         var connection = (SqliteConnection)db.Database.GetDbConnection();
 
-        // Both queries see the same saved state, without reserving the SQLite writer lock.
+        // Read one saved state without reserving the SQLite writer lock.
         await using var transaction = connection.BeginTransaction(deferred: true);
         await db.Database.UseTransactionAsync(transaction);
         var tables = await db.Tables.AsNoTracking().Include(table => table.Seats).ToArrayAsync();
         var guests = await db.Guests.AsNoTracking().ToArrayAsync();
+        var links = await db.TableLinks.AsNoTracking().ToArrayAsync();
         await transaction.CommitAsync();
-        return new SeatingPlan(tables, guests);
+        return new SeatingPlan(tables, guests, links);
     }
 
     public async Task<SeatingPlan> UpdateAsync(Action<SeatingPlan> change)
@@ -30,13 +31,15 @@ public sealed class SqlitePlanStore(IDbContextFactory<PlannerDbContext> contextF
         var tables = await db.Tables.Include(table => table.Seats).ToArrayAsync();
         var seats = tables.SelectMany(table => table.Seats).ToArray();
         var guests = await db.Guests.ToArrayAsync();
-        var plan = new SeatingPlan(tables, guests);
+        var links = await db.TableLinks.ToArrayAsync();
+        var plan = new SeatingPlan(tables, guests, links);
 
         change(plan);
 
         Sync(db.Tables, tables, plan.Tables);
         Sync(db.Seats, seats, plan.Tables.SelectMany(table => table.Seats).ToArray());
         Sync(db.Guests, guests, plan.Guests);
+        Sync(db.TableLinks, links, plan.Links);
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
         return plan;
