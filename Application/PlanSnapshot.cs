@@ -88,7 +88,7 @@ public sealed record PlanSnapshot(
         var tablesById = groups.SelectMany(group => group.Tables).ToDictionary(table => table.Id);
         var ordered = plan.Tables.OrderBy(table => table.CreatedAt).ThenBy(table => table.Id)
             .Select(table => tablesById[table.Id]).ToArray();
-        var decorations = plan.Decorations.OrderBy(decoration => decoration.Id).Select(decoration => new DecorationView(
+        var decorations = plan.ActiveDecorations.OrderBy(decoration => decoration.Id).Select(decoration => new DecorationView(
             decoration.Id, decoration.Kind, new(decoration.X, decoration.Y), decoration.Rotation,
             decoration.Size)).ToArray();
         return new PlanSnapshot(ordered, guests, groups, plan.Floor, decorations);

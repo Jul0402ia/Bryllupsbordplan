@@ -1,10 +1,11 @@
 <p class="decoration-picker-hint">Vælg en dekoration. Du kan trække den på plads bagefter.</p>
 <div class="decoration-picker" role="group" aria-label="Dekorationer til lokalet">
-    @foreach (var kind in Enum.GetValues<DecorationKind>())
+    @foreach (var kind in Enum.GetValues<DecorationKind>().Where(RoomDecoration.IsAvailable))
     {
+        var (name, imagePath) = DecorationCatalog.For(kind);
         <button type="button" class="decoration-choice" disabled="@Disabled" @onclick="() => Add.InvokeAsync(kind)">
-            <img src="@DecorationCatalog.ImagePath(kind)" alt="" />
-            <span>@DecorationCatalog.Name(kind)</span>
+            <img src="@imagePath" alt="" />
+            <span>@name</span>
         </button>
     }
 </div>
