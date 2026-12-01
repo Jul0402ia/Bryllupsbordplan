@@ -75,6 +75,11 @@ namespace Bryllupsbordplan.Infrastructure.Migrations
                     b.Property<int>("Rotation")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("SeatSpacingCm")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(80);
+
                     b.Property<int>("Shape")
                         .HasColumnType("INTEGER");
 

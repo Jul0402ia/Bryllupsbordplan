@@ -26,7 +26,7 @@ public static class RoomGeometry
     public const int Width = 1280;
     public const int Height = 800;
     public const int ChairSize = 38;
-    public const int SpacePerGuest = 80;
+    public const int MinimumSeatSpacingCm = 80;
     private const int ChairOffset = 31;
     private const int ChairClearance = ChairSize / 2 + 4;
 
@@ -95,20 +95,24 @@ public static class RoomGeometry
         return new(width, height, halfWidth, halfHeight, positions);
     }
 
-    public static int SeatCapacity(TableShape shape, TableSize size)
+    public static int SeatCapacity(TableShape shape, TableSize size, int seatSpacingCm = MinimumSeatSpacingCm)
     {
         ValidateSize(shape, size);
+        if (seatSpacingCm < MinimumSeatSpacingCm)
+            throw new PlanRuleException($"Angiv mindst {MinimumSeatSpacingCm} cm bordkant pr. gæst.");
+
         int places = shape == TableShape.Round
-            ? (int)(Math.PI * size.LengthCm / SpacePerGuest)
-            : 2 * (size.LengthCm / SpacePerGuest + size.WidthCm / SpacePerGuest);
+            ? (int)(Math.PI * size.LengthCm / seatSpacingCm)
+            : 2 * (size.LengthCm / seatSpacingCm + size.WidthCm / seatSpacingCm);
         if (places == 0)
-            throw new PlanRuleException($"Bordet skal have plads til mindst én stol med ca. {SpacePerGuest} cm bordkant.");
+            throw new PlanRuleException($"Bordet skal have plads til mindst én stol med ca. {seatSpacingCm} cm bordkant.");
         return Math.Min(places, SeatingPlan.MaxSeatsPerTable);
     }
 
-    internal static FurnitureLayout Layout(TableShape shape, int seats, TableSize? size, int rotation)
+    internal static FurnitureLayout Layout(
+        TableShape shape, int seats, TableSize? size, int rotation, int seatSpacingCm)
     {
-        var layout = size is { } measured ? MeasuredLayout(shape, measured, seats) : Create(shape, seats);
+        var layout = size is { } measured ? MeasuredLayout(shape, measured, seats, seatSpacingCm) : Create(shape, seats);
         if (rotation == 0)
             return layout;
 
@@ -131,7 +135,7 @@ public static class RoomGeometry
             throw new PlanRuleException("Angiv ét mål for et rundt eller firkantet bord.");
     }
 
-    private static FurnitureLayout MeasuredLayout(TableShape shape, TableSize size, int seats)
+    private static FurnitureLayout MeasuredLayout(TableShape shape, TableSize size, int seats, int seatSpacingCm)
     {
         double width = size.LengthCm;
         double height = size.WidthCm;
@@ -146,8 +150,8 @@ public static class RoomGeometry
             return new(width, height, orbit + ChairClearance, orbit + ChairClearance, chairs);
         }
 
-        int[] limits = [size.LengthCm / SpacePerGuest, size.WidthCm / SpacePerGuest,
-            size.LengthCm / SpacePerGuest, size.WidthCm / SpacePerGuest];
+        int[] limits = [size.LengthCm / seatSpacingCm, size.WidthCm / seatSpacingCm,
+            size.LengthCm / seatSpacingCm, size.WidthCm / seatSpacingCm];
         int total = limits.Sum();
         int[] counts = limits.Select(limit => limit * seats / total).ToArray();
         foreach (int side in Enumerable.Range(0, 4)

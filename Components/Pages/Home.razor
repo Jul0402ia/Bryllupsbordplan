@@ -85,7 +85,7 @@
                         <span class="panel-icon room-icon"><Icon Name="grid" Size="21" /></span>
                         <div>
                             <h2 id="room-heading">Lokalet</h2>
-                            <p>Træk lige bordkanter sammen for at koble dem</p>
+                            <p>Klik på et bord for at se dets handlinger. Træk bordkanterne sammen for at koble dem.</p>
                         </div>
                     </div>
                     <div class="room-actions">
@@ -95,7 +95,8 @@
                     </div>
                 </div>
                 <RoomBoard Groups="_plan.Groups" Disabled="Disabled" SelectedGuestId="_selectedGuestId"
-                           EditTable="OpenEditTable" PickSeat="PickSeatAsync" />
+                           EditTable="OpenEditTable" DeleteTable="OpenDeleteTable" RotateTable="RotateTableAsync"
+                           SplitConnection="SplitTablesAsync" PickSeat="PickSeatAsync" />
                 <div class="room-footer">
                     <div class="legend">
                         <span><i class="legend-free" aria-hidden="true"></i> Ledig stol</span>
@@ -109,6 +110,10 @@
                                     @onclick="() => _selectedGuestId = null"><Icon Name="close" Size="15" /></button>
                         </div>
                     }
+                    <div class="connection-adjustment" data-connection-adjustment hidden>
+                        <span role="status" data-connection-hint></span>
+                        <button type="button" class="button button-secondary" data-cancel-reconnect>Annuller flytning</button>
+                    </div>
                     <span class="snap-status" role="status" data-snap-status></span>
                     <div class="room-zoom" role="group" aria-label="Zoom i lokalet">
                         <button type="button" class="icon-button" data-zoom-step="-1" aria-label="Zoom ud" title="Zoom ud">−</button>
@@ -135,21 +140,6 @@
                 }
                 else
                 {
-                    @foreach (var group in _plan.Groups.Where(group => group.IsJoined))
-                    {
-                        <div class="table-connections" @key="group.Id">
-                            <strong>@group.Name</strong>
-                            <div>
-                                @foreach (var (first, second) in group.Connections)
-                                {
-                                    <button type="button" class="button button-secondary split-tables" disabled="@Disabled"
-                                            @onclick="() => SplitTablesAsync(first.Id, second.Id)">
-                                        Del mellem @first.Name og @second.Name
-                                    </button>
-                                }
-                            </div>
-                        </div>
-                    }
                     <ul class="table-list">
                         @foreach (var table in _plan.Tables)
                         {
@@ -169,20 +159,6 @@
                                 {
                                     <span class="full-table">Fuldt</span>
                                 }
-                                <div class="row-actions">
-                                    <button type="button" class="icon-button" disabled="@Disabled" aria-label="Drej @table.Name 90 grader"
-                                            title="Drej bordet eller gruppen 90°" @onclick="() => RotateTableAsync(table.Id)">
-                                        <Icon Name="rotate" Size="17" />
-                                    </button>
-                                    <button type="button" class="icon-button" disabled="@Disabled" aria-label="Rediger bordet @table.Name"
-                                            title="Rediger bord" @onclick="() => OpenEditTable(table)">
-                                        <Icon Name="edit" Size="17" />
-                                    </button>
-                                    <button type="button" class="icon-button danger-quiet" disabled="@Disabled" aria-label="Slet bordet @table.Name"
-                                            title="Slet bord" @onclick="() => OpenDeleteTable(table)">
-                                        <Icon Name="trash" Size="17" />
-                                    </button>
-                                </div>
                             </li>
                         }
                     </ul>
@@ -328,7 +304,7 @@
                         }
                     </select>
                 </div>
-                @if (UsesMeasurements)
+                @if (_useMeasurements)
                 {
                     <div class="table-measurements">
                         <div>
@@ -347,6 +323,11 @@
                             </div>
                         }
                     </div>
+                    <label for="table-seat-spacing">Bordkant pr. gæst (cm)</label>
+                    <input id="table-seat-spacing" type="number" min="@MinimumSeatSpacing" step="1" inputmode="numeric"
+                           aria-describedby="table-seat-spacing-help" @bind="_draftSeatSpacing" @bind:event="oninput"
+                           @bind:after="ResetSeatSelection" />
+                    <small class="field-help" id="table-seat-spacing-help">Mindst @MinimumSeatSpacing cm. Gælder kun dette bord.</small>
                     @if (CalculatedCapacity is int count)
                     {
                         <small class="field-help" aria-live="polite">Plads til @count @(count == 1 ? "stol" : "stole")</small>
@@ -358,6 +339,7 @@
                     <input id="table-capacity" type="number" min="1" max="20" step="1" inputmode="numeric"
                            value="@_draftCapacity" @oninput="CapacityChanged" aria-describedby="seat-range" />
                     <small class="field-help" id="seat-range">Fra 1 til 20 stole</small>
+                    <button class="button button-secondary" type="button" @onclick="UseTableMeasurements">Brug bordmål</button>
                 }
                 @if (_dialogTable is { } editing && SeatsToRemove > 0)
                 {

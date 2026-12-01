@@ -12,13 +12,14 @@ public sealed class PlanService(IPlanStore store)
 {
     public async Task<PlanSnapshot> LoadAsync() => PlanSnapshot.From(await store.ReadAsync());
 
-    public Task<PlanSnapshot> AddTableAsync(string name, TableShape shape, TableSize size, string? color) =>
-        ChangeAsync(plan => plan.AddTable(name, shape, 0, color, size));
+    public Task<PlanSnapshot> AddTableAsync(string name, TableShape shape, TableSize size, string? color,
+        int seatSpacingCm = RoomGeometry.MinimumSeatSpacingCm) =>
+        ChangeAsync(plan => plan.AddTable(name, shape, 0, color, size, seatSpacingCm));
 
     public Task<PlanSnapshot> EditTableAsync(
         Guid tableId, string name, int capacity, IReadOnlyCollection<Guid> removedSeats, string? color = null,
-        TableSize? size = null) =>
-        ChangeAsync(plan => plan.EditTable(tableId, name, capacity, removedSeats, color, size));
+        TableSize? size = null, int? seatSpacingCm = null) =>
+        ChangeAsync(plan => plan.EditTable(tableId, name, capacity, removedSeats, color, size, seatSpacingCm));
 
     public Task<PlanSnapshot> MoveTableAsync(Guid tableId, double x, double y) =>
         ChangeAsync(plan => plan.MoveTable(tableId, new RoomPoint(x, y)));

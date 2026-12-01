@@ -15,6 +15,7 @@ public sealed class PlannerDbContext(DbContextOptions<PlannerDbContext> options)
         var tables = model.Entity<PlanTable>();
         tables.Ignore(table => table.Size);
         tables.Property(table => table.Id).ValueGeneratedNever();
+        tables.Property(table => table.SeatSpacingCm).HasDefaultValue(RoomGeometry.MinimumSeatSpacingCm);
         tables.HasIndex(table => table.NameKey).IsUnique();
         tables.HasMany(table => table.Seats).WithOne()
             .HasForeignKey(seat => seat.TableId).OnDelete(DeleteBehavior.Cascade);

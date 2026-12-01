@@ -14,7 +14,8 @@ public sealed class SeatingPlan(
     public IReadOnlyList<Guest> Guests => _guests;
     public IReadOnlyList<TableLink> Links => _links;
 
-    public void AddTable(string rawName, TableShape shape, int capacity, string? color = null, TableSize? size = null)
+    public void AddTable(string rawName, TableShape shape, int capacity, string? color = null, TableSize? size = null,
+        int seatSpacingCm = RoomGeometry.MinimumSeatSpacingCm)
     {
         if (_tables.Count >= MaxTables)
             throw new PlanRuleException("Der er plads til højst 20 borde i bordplanen.");
@@ -22,20 +23,24 @@ public sealed class SeatingPlan(
         if (!Enum.IsDefined(shape))
             throw new PlanRuleException("Vælg en bordform.");
 
-        capacity = size is { } dimensions ? RoomGeometry.SeatCapacity(shape, dimensions) : capacity;
+        int spacing = size is null ? RoomGeometry.MinimumSeatSpacingCm : seatSpacingCm;
+        capacity = size is { } dimensions ? RoomGeometry.SeatCapacity(shape, dimensions, spacing) : capacity;
         CheckCapacity(capacity);
         string name = UniqueTableName(rawName);
-        _tables.Add(new PlanTable(name, shape, capacity, RoomGeometry.StartingPosition(_tables.Count), CheckColor(color), size));
+        _tables.Add(new PlanTable(name, shape, capacity, RoomGeometry.StartingPosition(_tables.Count),
+            CheckColor(color), size, spacing));
     }
 
     public void EditTable(
-        Guid id, string rawName, int capacity, IReadOnlyCollection<Guid> selectedSeats, string? color = null, TableSize? size = null)
+        Guid id, string rawName, int capacity, IReadOnlyCollection<Guid> selectedSeats, string? color = null,
+        TableSize? size = null, int? seatSpacingCm = null)
     {
         PlanTable table = FindTable(id);
         string name = UniqueTableName(rawName, id);
         color = CheckColor(color);
         size ??= table.Size;
-        capacity = size is { } dimensions ? RoomGeometry.SeatCapacity(table.Shape, dimensions) : capacity;
+        int spacing = size is null ? RoomGeometry.MinimumSeatSpacingCm : seatSpacingCm ?? table.SeatSpacingCm;
+        capacity = size is { } dimensions ? RoomGeometry.SeatCapacity(table.Shape, dimensions, spacing) : capacity;
         CheckCapacity(capacity);
 
         var occupied = _guests.Where(guest => guest.SeatId.HasValue)
@@ -52,24 +57,30 @@ public sealed class SeatingPlan(
         if (removedSeats.Overlaps(occupied))
             throw new PlanRuleException("En af de valgte stole er optaget. Flyt gæsten, før du fjerner stolen.");
 
-        if (capacity != table.Seats.Count || size != table.Size)
+        if (capacity != table.Seats.Count || size != table.Size || spacing != table.SeatSpacingCm)
         {
             var seats = table.PlanSeats(capacity, removedSeats);
-            var resized = ResizeGroup(GroupContaining(id), GroupTable.Capture(table, seats, size));
+            var resized = ResizeGroup(GroupContaining(id), GroupTable.Capture(table, seats, size, spacing));
             var position = resized.Fit(resized.Anchor);
+            if (spacing != table.SeatSpacingCm && size == table.Size && resized.Tables.Count > 1
+                && position != resized.Anchor)
+                throw new PlanRuleException("Flyt bordgruppen væk fra væggen, før du ændrer pladsbehovet.");
             if (resized.CoveredSeats().Overlaps(occupied))
-                throw new PlanRuleException("De nye mål vil dække en optaget stol. Flyt gæsten, og prøv igen.");
+                throw new PlanRuleException("Ændringen vil dække en optaget stol. Flyt gæsten, og prøv igen.");
 
             table.SetSeats(seats);
             resized.MoveTo(position);
         }
-        table.Edit(name, color, size);
+        table.Edit(name, color, size, spacing);
     }
 
     private TableGroup ResizeGroup(TableGroup group, GroupTable resized)
     {
         Guid id = resized.Table.Id;
         var original = group.Tables.Single(part => part.Table.Id == id);
+        if (resized.Surface == original.Surface)
+            return new TableGroup(group.Tables.Select(part => part.Table.Id == id ? resized : part));
+
         var shifts = new Dictionary<Guid, RoomPoint>();
         foreach (var connection in _links.Where(link => link.Touches(id)))
         {
@@ -113,16 +124,23 @@ public sealed class SeatingPlan(
         if (!join.Guests.Select(guest => guest.Id).ToHashSet().SetEquals(confirmedGuests))
             throw new PlanRuleException("Gæsternes placering har ændret sig. Se, hvem der bliver flyttet, og bekræft igen.");
 
-        _links.Add(new TableLink(request.MovingTableId, request.TargetTableId));
+        if (join.ReplacedLink?.Other(request.MovingTableId) != request.TargetTableId)
+        {
+            if (join.ReplacedLink is { } replaced)
+                _links.Remove(replaced);
+            _links.Add(new TableLink(request.MovingTableId, request.TargetTableId));
+        }
         foreach (var guest in join.Guests)
             guest.Assign(null);
         join.Group.MoveTo(join.Group.Anchor);
     }
 
-    private (TableGroup Group, Guest[] Guests) PrepareJoin(TableJoin request)
+    private (TableGroup Group, Guest[] Guests, TableLink? ReplacedLink) PrepareJoin(TableJoin request)
     {
-        var moving = GroupContaining(request.MovingTableId);
-        var target = GroupContaining(request.TargetTableId);
+        var replacedLink = request.ReplacingNeighborId is Guid neighborId
+            ? FindLink(request.MovingTableId, neighborId) : null;
+        var moving = GroupContaining(request.MovingTableId, replacedLink);
+        var target = GroupContaining(request.TargetTableId, replacedLink);
         if (moving.Tables[0].Table.Id == target.Tables[0].Table.Id)
             throw new PlanRuleException("Vælg to forskellige borde eller grupper.");
 
@@ -135,21 +153,29 @@ public sealed class SeatingPlan(
         if (movingPart.Shift(shift).Surface.Contact(targetPart.Surface) is null)
             throw new PlanRuleException("Træk en lige bordkant hen til en anden bordkant.");
 
-        var group = new TableGroup(target.Tables.Concat(moving.Tables.Select(part => part.Shift(shift))));
-        if (group.SurfacesOverlap())
+        var moved = moving.Tables.Select(part => part.Shift(shift)).ToArray();
+        var group = new TableGroup(target.Tables.Concat(moved));
+        var formerNeighbors = replacedLink is null
+            ? null : GroupContaining(replacedLink.Other(request.MovingTableId), replacedLink);
+        bool overlapsFormerNeighbor = formerNeighbors is not null &&
+            moved.Any(part => formerNeighbors.Tables.Any(neighbor => part.Surface.Overlaps(neighbor.Surface)));
+        if (group.SurfacesOverlap() || overlapsFormerNeighbor)
             throw new PlanRuleException("Der er et bord i vejen for samlingen.");
         if (!group.FitsAtAnchor())
             throw new PlanRuleException("Der er ikke plads til samlingen ved rummets kant.");
 
         var covered = group.CoveredSeats();
         var guests = _guests.Where(guest => guest.SeatId is Guid seatId && covered.Contains(seatId)).ToArray();
-        return (group, guests);
+        return (group, guests, replacedLink);
     }
+
+    private TableLink FindLink(Guid firstId, Guid secondId) =>
+        _links.Find(link => link.Touches(firstId) && link.Other(firstId) == secondId)
+        ?? throw new PlanRuleException("Samlingen findes ikke længere.");
 
     public void SplitTables(Guid firstId, Guid secondId)
     {
-        var link = _links.Find(link => link.Touches(firstId) && link.Other(firstId) == secondId)
-            ?? throw new PlanRuleException("Bordene er allerede adskilt.");
+        var link = FindLink(firstId, secondId);
         var first = CreateGroup(ConnectedTo(firstId, skipped: link));
         var second = CreateGroup(ConnectedTo(secondId, skipped: link));
         var side = first.Tables.Single(part => part.Table.Id == firstId).Surface
@@ -193,10 +219,10 @@ public sealed class SeatingPlan(
         new(_tables.Where(table => members.Contains(table.Id)).OrderBy(table => table.CreatedAt)
             .ThenBy(table => table.Id).Select(GroupTable.Capture));
 
-    private TableGroup GroupContaining(Guid id)
+    private TableGroup GroupContaining(Guid id, TableLink? skipped = null)
     {
         FindTable(id);
-        return CreateGroup(ConnectedTo(id));
+        return CreateGroup(ConnectedTo(id, skipped: skipped));
     }
 
     public void DeleteTable(Guid id)
@@ -274,4 +300,5 @@ public sealed class SeatingPlan(
     }
 }
 
-public readonly record struct TableJoin(Guid MovingTableId, Guid TargetTableId, RoomPoint Position);
+public readonly record struct TableJoin(
+    Guid MovingTableId, Guid TargetTableId, RoomPoint Position, Guid? ReplacingNeighborId = null);

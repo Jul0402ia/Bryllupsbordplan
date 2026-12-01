@@ -42,6 +42,8 @@ public partial class Home : IAsyncDisposable
     private string? _draftColor;
     private string _draftLength = "";
     private string _draftWidth = "";
+    private string _draftSeatSpacing = "";
+    private bool _useMeasurements;
 
     private string DraftColor => _draftColor ?? TableVisuals.DefaultColor(_draftShape);
     private string DraftColorChoice
@@ -53,8 +55,9 @@ public partial class Home : IAsyncDisposable
     private bool Disabled => !_interactive || _loading || _loadFailed || _busy;
     private GuestView? SelectedGuest => _plan.Guests.FirstOrDefault(guest => guest.Id == _selectedGuestId);
 
-    private bool UsesMeasurements => _dialog == DialogKind.AddTable || _dialogTable?.Size is not null;
-    private static string SeatSpacingHint => $"Ca. {RoomGeometry.SpacePerGuest} cm pr. person";
+    private static int MinimumSeatSpacing => RoomGeometry.MinimumSeatSpacingCm;
+    private string SeatSpacingHint => TryReadSeatSpacing(out int spacing) && spacing != MinimumSeatSpacing
+        ? $"{spacing} cm pr. person" : $"Ca. {MinimumSeatSpacing} cm pr. person";
 
     private string LengthLabel => _draftShape switch
     {
@@ -71,13 +74,13 @@ public partial class Home : IAsyncDisposable
     {
         get
         {
-            if (!UsesMeasurements)
+            if (!_useMeasurements)
                 return TryReadCapacity(out int count) && count is >= 1 and <= SeatingPlan.MaxSeatsPerTable ? count : null;
 
-            if (!TryReadSize(out var size))
+            if (!TryReadSize(out var size) || !TryReadSeatSpacing(out int spacing))
                 return null;
 
-            try { return RoomGeometry.SeatCapacity(_draftShape, size); }
+            try { return RoomGeometry.SeatCapacity(_draftShape, size, spacing); }
             catch (PlanRuleException) { return null; }
         }
     }
@@ -87,7 +90,7 @@ public partial class Home : IAsyncDisposable
         DialogKind.AddTable => "Tilføj et bord",
         DialogKind.EditTable => "Rediger bord",
         DialogKind.DeleteTable => "Slet bordet?",
-        DialogKind.JoinTables => "Sæt i forlængelse",
+        DialogKind.JoinTables => _pendingJoin?.ReplacingNeighborId is null ? "Sæt borde sammen" : "Flyt samling",
         DialogKind.PickAppearance => "Vælg en emoji",
         DialogKind.EditGuest => "Rediger gæst",
         DialogKind.DeleteGuest => "Slet gæsten?",
@@ -146,6 +149,8 @@ public partial class Home : IAsyncDisposable
         _draftColor = null;
         _draftLength = "";
         _draftWidth = "";
+        _draftSeatSpacing = MinimumSeatSpacing.ToString(CultureInfo.InvariantCulture);
+        _useMeasurements = true;
         _dialog = DialogKind.AddTable;
     }
 
@@ -158,6 +163,8 @@ public partial class Home : IAsyncDisposable
         _draftLength = table.Size?.LengthCm.ToString(CultureInfo.InvariantCulture) ?? "";
         _draftWidth = table.Size?.WidthCm.ToString(CultureInfo.InvariantCulture) ?? "";
         _draftCapacity = table.Capacity.ToString(CultureInfo.InvariantCulture);
+        _draftSeatSpacing = table.SeatSpacingCm.ToString(CultureInfo.InvariantCulture);
+        _useMeasurements = table.Size is not null;
         _dialog = DialogKind.EditTable;
     }
 
@@ -216,6 +223,12 @@ public partial class Home : IAsyncDisposable
         ResetSeatSelection();
     }
 
+    private void UseTableMeasurements()
+    {
+        _useMeasurements = true;
+        ResetSeatSelection();
+    }
+
     private void ResetSeatSelection()
     {
         _removedSeats.Clear();
@@ -249,11 +262,16 @@ public partial class Home : IAsyncDisposable
     private bool TryReadCapacity(out int capacity) =>
         int.TryParse(_draftCapacity.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out capacity);
 
+    private bool TryReadSeatSpacing(out int spacing) =>
+        int.TryParse(_draftSeatSpacing, NumberStyles.None, CultureInfo.InvariantCulture, out spacing)
+        && spacing >= MinimumSeatSpacing;
+
     private async Task SaveTableAsync()
     {
         TableSize? size = null;
+        int spacing = MinimumSeatSpacing;
         int capacity;
-        if (UsesMeasurements)
+        if (_useMeasurements)
         {
             if (!TryReadSize(out var measured))
             {
@@ -261,7 +279,13 @@ public partial class Home : IAsyncDisposable
                 return;
             }
 
-            try { capacity = RoomGeometry.SeatCapacity(_draftShape, measured); }
+            if (!TryReadSeatSpacing(out spacing))
+            {
+                _dialogError = $"Angiv mindst {MinimumSeatSpacing} cm bordkant pr. gæst i hele centimeter.";
+                return;
+            }
+
+            try { capacity = RoomGeometry.SeatCapacity(_draftShape, measured, spacing); }
             catch (PlanRuleException exception) { _dialogError = exception.Message; return; }
             size = measured;
         }
@@ -274,11 +298,11 @@ public partial class Home : IAsyncDisposable
         if (_dialogTable is { } table)
         {
             var removed = _removedSeats.ToArray();
-            await ApplyDialogAsync(() => Plans.EditTableAsync(table.Id, _draftName, capacity, removed, _draftColor, size));
+            await ApplyDialogAsync(() => Plans.EditTableAsync(table.Id, _draftName, capacity, removed, _draftColor, size, spacing));
         }
         else if (size is { } dimensions)
         {
-            await ApplyDialogAsync(() => Plans.AddTableAsync(_draftName, _draftShape, dimensions, _draftColor));
+            await ApplyDialogAsync(() => Plans.AddTableAsync(_draftName, _draftShape, dimensions, _draftColor, spacing));
         }
     }
 
