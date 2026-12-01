@@ -1,7 +1,7 @@
 <div class="room-frame">
     <div class="room-viewport" data-room-viewport style="aspect-ratio: @RoomGeometry.Width / @RoomGeometry.Height">
         <div class="room-floor" aria-hidden="true"></div>
-        @if (Tables.Count == 0)
+        @if (Rows.Count == 0)
         {
             <div class="room-empty">
                 <div class="empty-furniture" aria-hidden="true">
@@ -20,42 +20,55 @@
         <div class="room-space" data-room-space
              data-width="@RoomGeometry.Width" data-height="@RoomGeometry.Height"
              style="width: @(RoomGeometry.Width)px; height: @(RoomGeometry.Height)px">
-            @foreach (var table in Tables)
+            @foreach (var row in Rows)
             {
-                <div @key="table.Id" class="table-piece shape-@table.Shape.ToString().ToLowerInvariant()"
-                     data-table-piece data-table-id="@table.Id"
-                     data-x="@Number(table.Position.X)" data-y="@Number(table.Position.Y)"
-                     data-half-width="@Number(table.Layout.HalfWidth)" data-half-height="@Number(table.Layout.HalfHeight)"
-                     style="@TableStyle(table)">
-                    <button class="table-surface" type="button" disabled="@Disabled" data-drag-table
-                            title="@table.Name · @table.Available ledige af @table.Capacity"
-                            aria-label="Rediger @table.Name. Brug piletasterne til at flytte bordet."
-                            @onclick="() => EditTable.InvokeAsync(table)">
-                        <span class="table-linen">
-                            <span class="table-name">@table.Name</span>
-                            <span class="table-booking">@table.Occupied / @table.Capacity</span>
-                        </span>
-                    </button>
-                    @foreach (var seat in table.Seats)
+                <div @key="row.Id" class="table-group @(row.IsJoined ? "joined-row" : "")"
+                     data-table-group data-anchor-id="@row.Id" data-x="@Number(row.Position.X)" data-y="@Number(row.Position.Y)"
+                     data-left="@Number(row.Bounds.Left)" data-right="@Number(row.Bounds.Right)"
+                     data-top="@Number(row.Bounds.Top)" data-bottom="@Number(row.Bounds.Bottom)"
+                     style="--row-x:@(Number(row.Position.X))px;--row-y:@(Number(row.Position.Y))px">
+                    @if (row.IsJoined)
                     {
-                        <button @key="seat.Id" type="button" disabled="@Disabled"
-                                class="@SeatClass(seat)" data-seat-id="@seat.Id"
-                                data-seat-occupied="@(seat.Guest is null ? "false" : "true")"
-                                data-drag-guest="@seat.Guest?.Id" data-guest-name="@seat.Guest?.Name"
-                                title="@SeatLabel(table, seat)" aria-label="@SeatLabel(table, seat)"
-                                style="@SeatStyle(seat)" @onclick="() => PickSeat.InvokeAsync(seat)">
-                            @if (seat.Guest is { } guest)
+                        <div class="table-group-frame" style="@TableVisuals.FrameStyle(row)" aria-hidden="true"></div>
+                    }
+                    @foreach (var table in row.Tables)
+                    {
+                        <div @key="table.Id" class="table-piece shape-@table.Shape.ToString().ToLowerInvariant()"
+                             data-table-piece data-table-id="@table.Id"
+                             data-x="@Number(table.Position.X)" data-y="@Number(table.Position.Y)"
+                             data-half-width="@Number(table.Layout.HalfWidth)" data-half-height="@Number(table.Layout.HalfHeight)"
+                             style="@TableStyle(table, row)">
+                            <button class="table-surface" type="button" disabled="@Disabled" data-drag-table
+                                    title="@table.Name · @table.Available ledige af @table.UsableSeats"
+                                    aria-label="@MoveLabel(table, row)"
+                                    @onclick="() => EditTable.InvokeAsync(table)">
+                                <span class="table-linen">
+                                    <span class="table-name">@table.Name</span>
+                                    <span class="table-booking">@table.Occupied / @table.UsableSeats</span>
+                                </span>
+                            </button>
+                            @foreach (var seat in table.Seats.Where(seat => seat.IsActive))
                             {
-                                <Avatar Appearance="guest.Appearance" />
-                                <span class="seat-number-badge">@seat.Number</span>
-                                <span class="seated-guest-name" data-seat-name aria-hidden="true">@guest.Name</span>
+                                <button @key="seat.Id" type="button" disabled="@Disabled"
+                                        class="@SeatClass(seat)" data-seat-id="@seat.Id"
+                                        data-seat-occupied="@(seat.Guest is null ? "false" : "true")"
+                                        data-drag-guest="@seat.Guest?.Id" data-guest-name="@seat.Guest?.Name"
+                                        title="@SeatLabel(table, seat)" aria-label="@SeatLabel(table, seat)"
+                                        style="@SeatStyle(seat)" @onclick="() => PickSeat.InvokeAsync(seat)">
+                                    @if (seat.Guest is { } guest)
+                                    {
+                                        <Avatar Appearance="guest.Appearance" />
+                                        <span class="seat-number-badge">@seat.Number</span>
+                                        <span class="seated-guest-name" data-seat-name aria-hidden="true">@guest.Name</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="seat-back" aria-hidden="true"></span>
+                                        <span class="seat-number">@seat.Number</span>
+                                    }
+                                </button>
                             }
-                            else
-                            {
-                                <span class="seat-back" aria-hidden="true"></span>
-                                <span class="seat-number">@seat.Number</span>
-                            }
-                        </button>
+                        </div>
                     }
                 </div>
             }
@@ -64,16 +77,19 @@
 </div>
 
 @code {
-    [Parameter, EditorRequired] public IReadOnlyList<TableView> Tables { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<TableRowView> Rows { get; set; } = [];
     [Parameter] public Guid? SelectedGuestId { get; set; }
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public EventCallback<TableView> EditTable { get; set; }
     [Parameter] public EventCallback<SeatView> PickSeat { get; set; }
 
-    private static string Number(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
-    private static string TableStyle(TableView table) =>
-        $"--table-x:{Number(table.Position.X)}px;--table-y:{Number(table.Position.Y)}px;" +
-        $"--table-width:{Number(table.Layout.Width)}px;--table-height:{Number(table.Layout.Height)}px";
+    private static string Number(double value) => TableVisuals.Number(value);
+    private static string TableStyle(TableView table, TableRowView row) =>
+        $"--table-offset:{Number(table.Position.X - row.Position.X)}px;" +
+        $"--table-width:{Number(table.Layout.Width)}px;--table-height:{Number(table.Layout.Height)}px;" +
+        TableVisuals.ColorStyle(table.Color);
+    private static string MoveLabel(TableView table, TableRowView row) =>
+        $"Rediger {table.Name}. Brug piletasterne til at flytte {(row.IsJoined ? "rækken" : "bordet")}.";
     private static string SeatStyle(SeatView seat) =>
         $"--chair-x:{Number(seat.Position.X)}px;--chair-y:{Number(seat.Position.Y)}px";
     private string SeatClass(SeatView seat) => seat.Guest is null ? "seat-button seat-free" :

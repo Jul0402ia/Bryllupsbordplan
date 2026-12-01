@@ -9,8 +9,11 @@ public enum TableShape
 
 public readonly record struct RoomPoint(double X, double Y);
 
+public enum TableSide { Top, Right, Bottom, Left }
+
 public sealed record FurnitureLayout(
-    double Width, double Height, double HalfWidth, double HalfHeight, IReadOnlyList<RoomPoint> Chairs);
+    double Width, double Height, double HalfWidth, double HalfHeight,
+    IReadOnlyList<RoomPoint> Chairs, IReadOnlyList<TableSide>? ChairSides = null);
 
 public static class RoomGeometry
 {
@@ -60,6 +63,7 @@ public static class RoomGeometry
             width = height = Math.Max(width, height);
 
         List<RoomPoint> positions = [];
+        List<TableSide> sides = [];
         for (int side = 0; side < counts.Length; side++)
         {
             for (int index = 1; index <= counts[side]; index++)
@@ -72,11 +76,12 @@ public static class RoomGeometry
                     2 => new(-fraction * width, height / 2 + offset),
                     _ => new(-width / 2 - offset, -fraction * height)
                 });
+                sides.Add((TableSide)side);
             }
         }
 
         double halfWidth = Math.Max(width / 2, positions.Max(point => Math.Abs(point.X)) + clearance);
         double halfHeight = Math.Max(height / 2, positions.Max(point => Math.Abs(point.Y)) + clearance);
-        return new(width, height, halfWidth, halfHeight, positions);
+        return new(width, height, halfWidth, halfHeight, positions, sides);
     }
 }

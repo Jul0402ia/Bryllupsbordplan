@@ -55,6 +55,9 @@ namespace Bryllupsbordplan.Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Color")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
@@ -105,6 +108,25 @@ namespace Bryllupsbordplan.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Bryllupsbordplan.Domain.TableLink", b =>
+                {
+                    b.Property<Guid>("LeftTableId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("RightTableId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("LeftTableId");
+
+                    b.HasIndex("RightTableId")
+                        .IsUnique();
+
+                    b.ToTable("TableLinks", null, t =>
+                        {
+                            t.HasCheckConstraint("DifferentTables", "LeftTableId <> RightTableId");
+                        });
+                });
+
             modelBuilder.Entity("Bryllupsbordplan.Domain.Guest", b =>
                 {
                     b.HasOne("Bryllupsbordplan.Domain.Seat", null)
@@ -118,6 +140,21 @@ namespace Bryllupsbordplan.Infrastructure.Migrations
                     b.HasOne("Bryllupsbordplan.Domain.PlanTable", null)
                         .WithMany("Seats")
                         .HasForeignKey("TableId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Bryllupsbordplan.Domain.TableLink", b =>
+                {
+                    b.HasOne("Bryllupsbordplan.Domain.PlanTable", null)
+                        .WithOne()
+                        .HasForeignKey("Bryllupsbordplan.Domain.TableLink", "LeftTableId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Bryllupsbordplan.Domain.PlanTable", null)
+                        .WithOne()
+                        .HasForeignKey("Bryllupsbordplan.Domain.TableLink", "RightTableId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

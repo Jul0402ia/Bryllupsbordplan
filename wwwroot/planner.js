@@ -33,11 +33,9 @@ export function initialize(workspace, server) {
     updateRoomSize();
 
     function fitPosition(table, x, y) {
-        const halfWidth = Number(table.dataset.halfWidth);
-        const halfHeight = Number(table.dataset.halfHeight);
         return {
-            x: Math.max(halfWidth, Math.min(roomWidth - halfWidth, x)),
-            y: Math.max(halfHeight, Math.min(roomHeight - halfHeight, y))
+            x: Math.max(-Number(table.dataset.left), Math.min(roomWidth - Number(table.dataset.right), x)),
+            y: Math.max(-Number(table.dataset.top), Math.min(roomHeight - Number(table.dataset.bottom), y))
         };
     }
 
@@ -49,7 +47,7 @@ export function initialize(workspace, server) {
         if (!source || source.disabled)
             return;
 
-        const table = source.closest("[data-table-piece]");
+        const table = source.closest("[data-table-group]");
         drag = {
             pointerId: event.pointerId,
             startX: event.clientX,
@@ -183,7 +181,7 @@ export function initialize(workspace, server) {
             await commit("DropGuest", completed.guestId, target?.dataset.seatId ?? null,
                 target?.hasAttribute("data-drop-unplaced") ?? false);
         } else if (completed.position) {
-            await commit("MoveTable", completed.table.dataset.tableId, completed.position.x, completed.position.y);
+            await commit("MoveTable", completed.table.dataset.anchorId, completed.position.x, completed.position.y);
             clearTablePosition(completed.table);
         }
     }
@@ -226,9 +224,9 @@ export function initialize(workspace, server) {
             return;
 
         event.preventDefault();
-        const table = source.closest("[data-table-piece]");
+        const table = source.closest("[data-table-group]");
         const position = fitPosition(table, Number(table.dataset.x) + movement[0], Number(table.dataset.y) + movement[1]);
-        void commit("MoveTable", table.dataset.tableId, position.x, position.y);
+        void commit("MoveTable", table.dataset.anchorId, position.x, position.y);
     }, options);
 
     return {

@@ -8,6 +8,7 @@ public sealed class PlanTable
     public string Name { get; private set; } = "";
     public string NameKey { get; private set; } = "";
     public TableShape Shape { get; private set; }
+    public string? Color { get; private set; }
     public double X { get; private set; }
     public double Y { get; private set; }
     public DateTime CreatedAt { get; private set; }
@@ -15,37 +16,58 @@ public sealed class PlanTable
 
     private PlanTable() { }
 
-    internal PlanTable(string name, TableShape shape, int capacity, RoomPoint position)
+    internal PlanTable(string name, TableShape shape, int capacity, RoomPoint position, string? color)
     {
         Id = Guid.NewGuid();
         CreatedAt = DateTime.UtcNow;
         Shape = shape;
-        Rename(name);
-        Resize(capacity, new HashSet<Guid>());
-        Move(position);
+        Edit(name, color);
+        SetSeats(PlanSeats(capacity, new HashSet<Guid>()));
+        SetPosition(RoomGeometry.Fit(position, RoomGeometry.Create(Shape, capacity)));
     }
 
-    internal void Rename(string name)
+    internal void Edit(string name, string? color)
     {
         Name = name;
         NameKey = PlanNames.Key(name);
+        Color = color;
     }
 
-    internal void Resize(int capacity, HashSet<Guid> removedSeats)
+    internal IReadOnlyList<Seat> PlanSeats(int capacity, IReadOnlySet<Guid> removedSeats)
     {
-        _seats.RemoveAll(seat => removedSeats.Contains(seat.Id));
-        for (int number = 1; _seats.Count < capacity; number++)
+        var seats = _seats.Where(seat => !removedSeats.Contains(seat.Id)).ToList();
+        for (int number = 1; seats.Count < capacity; number++)
         {
-            if (_seats.All(seat => seat.Number != number))
-                _seats.Add(new Seat(Id, number));
+            if (seats.All(seat => seat.Number != number))
+                seats.Add(new Seat(Id, number));
         }
+        return seats;
     }
 
-    internal void Move(RoomPoint requested)
+    internal void SetSeats(IReadOnlyList<Seat> seats)
     {
-        RoomPoint point = RoomGeometry.Fit(requested, RoomGeometry.Create(Shape, _seats.Count));
+        _seats.Clear();
+        _seats.AddRange(seats);
+    }
+
+    internal void SetPosition(RoomPoint point)
+    {
         X = point.X;
         Y = point.Y;
+    }
+}
+
+public sealed class TableLink
+{
+    public Guid LeftTableId { get; private set; }
+    public Guid RightTableId { get; private set; }
+
+    private TableLink() { }
+
+    internal TableLink(Guid leftTableId, Guid rightTableId)
+    {
+        LeftTableId = leftTableId;
+        RightTableId = rightTableId;
     }
 }
 
