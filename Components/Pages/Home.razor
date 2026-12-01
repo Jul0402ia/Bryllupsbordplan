@@ -176,9 +176,9 @@
                             aria-label="Tilføj gæst" title="Tilføj gæst"><Icon Name="plus" Size="21" /></button>
                 </div>
                 <button class="portrait-trigger" type="button" disabled="@Disabled" aria-haspopup="dialog"
-                        @onclick="OpenGuestAppearance">
+                        title="@PortraitCatalog.Describe(_newGuestAppearance)" @onclick="OpenGuestAppearance">
                     <Avatar Appearance="_newGuestAppearance" />
-                    <span><strong>Vælg emoji</strong><small>@PortraitCatalog.Describe(_newGuestAppearance)</small></span>
+                    <strong>Vælg emoji</strong>
                     <Icon Name="edit" Size="17" />
                 </button>
                 @if (_guestFormError is not null)
