@@ -18,6 +18,9 @@ public sealed class PlanService(IPlanStore store)
     public Task<PlanSnapshot> MoveDecorationAsync(Guid id, RoomPoint position) =>
         ChangeAsync(plan => plan.MoveDecoration(id, position));
 
+    public Task<PlanSnapshot> ResizeDecorationAsync(Guid id, DecorationSize footprint) =>
+        ChangeAsync(plan => plan.ResizeDecoration(id, footprint));
+
     public Task<PlanSnapshot> RotateDecorationAsync(Guid id) => ChangeAsync(plan => plan.RotateDecoration(id));
 
     public Task<PlanSnapshot> DeleteDecorationAsync(Guid id) => ChangeAsync(plan => plan.DeleteDecoration(id));

@@ -90,7 +90,7 @@ public sealed record PlanSnapshot(
             .Select(table => tablesById[table.Id]).ToArray();
         var decorations = plan.Decorations.OrderBy(decoration => decoration.Id).Select(decoration => new DecorationView(
             decoration.Id, decoration.Kind, new(decoration.X, decoration.Y), decoration.Rotation,
-            RoomDecoration.SizeFor(decoration.Kind))).ToArray();
+            decoration.Size)).ToArray();
         return new PlanSnapshot(ordered, guests, groups, plan.Floor, decorations);
     }
 }

@@ -128,10 +128,16 @@ namespace Bryllupsbordplan.Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("DepthCm")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("Kind")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("Rotation")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("WidthCm")
                         .HasColumnType("INTEGER");
 
                     b.Property<double>("X")

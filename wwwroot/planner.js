@@ -2,6 +2,7 @@ import { observeSeatNames } from "./seat-names.js";
 import { setupRoomZoom } from "./room-zoom.js";
 import { connectionToMove, prepareTableSnap } from "./table-snap.js";
 import { positionRoomItemActions } from "./room-item-actions.js";
+import { prepareDecorationResize } from "./decoration-resize.js";
 
 const movementThreshold = 5;
 
@@ -19,6 +20,7 @@ export function initialize(workspace, server) {
     const room = workspace.querySelector("[data-room-space]");
     const roomWidth = Number(room.dataset.width);
     const roomHeight = Number(room.dataset.height);
+    const minimumDecorationSide = Number(room.dataset.minDecorationSide);
     const snapStatus = workspace.querySelector("[data-snap-status]");
     const stopObservingSeatNames = observeSeatNames(room, roomWidth, roomHeight);
     const listeners = new AbortController();
@@ -45,8 +47,8 @@ export function initialize(workspace, server) {
         if (event.button !== 0 || drag || pending)
             return;
 
-        const source = event.target.closest("[data-drag-guest], [data-room-item-source]");
-        if (!source || source.disabled)
+        const source = event.target.closest("[data-drag-guest], [data-room-item-source], [data-resize-decoration]");
+        if (!source || source.disabled || source.getAttribute("aria-disabled") === "true")
             return;
 
         const editing = source.matches("[data-drag-table]") ? connection : null;
@@ -54,6 +56,7 @@ export function initialize(workspace, server) {
             return;
         const decoration = source.closest("[data-decoration]");
         const item = decoration ?? source.closest("[data-table-group]");
+        const resize = source.hasAttribute("data-resize-decoration") ? decorationSizeChanges(decoration) : null;
         const view = viewport.getBoundingClientRect();
         drag = {
             pointerId: event.pointerId,
@@ -62,6 +65,7 @@ export function initialize(workspace, server) {
             guestId: source.dataset.dragGuest,
             item,
             decoration,
+            resize,
             source,
             connection: editing,
             started: false,
@@ -74,7 +78,7 @@ export function initialize(workspace, server) {
 
     function startDrag(event) {
         drag.started = true;
-        workspace.classList.add("is-dragging");
+        workspace.classList.add(drag.resize ? "is-resizing" : "is-dragging");
         closeRoomItemActions();
         workspace.setPointerCapture(event.pointerId);
 
@@ -144,10 +148,16 @@ export function initialize(workspace, server) {
         } else {
             const view = viewport.getBoundingClientRect();
             const scale = view.width / roomWidth;
-            const provisional = {
-                x: drag.originX + (x - (view.left - drag.viewLeft)) / scale,
-                y: drag.originY + (y - (view.top - drag.viewTop)) / scale
-            };
+            const dx = (x - (view.left - drag.viewLeft)) / scale;
+            const dy = (y - (view.top - drag.viewTop)) / scale;
+            if (drag.resize) {
+                drag.size = drag.resize(dx, dy);
+                showItemPosition(drag.item, drag.size.position);
+                drag.item.style.setProperty("--resized-width", `${drag.size.width}px`);
+                drag.item.style.setProperty("--resized-height", `${drag.size.height}px`);
+                return;
+            }
+            const provisional = { x: drag.originX + dx, y: drag.originY + dy };
             drag.position = drag.connection ? provisional : fitPosition(drag.item, provisional.x, provisional.y);
             const snap = event.altKey ? null : drag.findSnap?.(drag.position, Math.min(36, 16 / scale));
             updateSnap(drag, snap);
@@ -223,7 +233,7 @@ export function initialize(workspace, server) {
         if (!previous?.started)
             return previous;
 
-        workspace.classList.remove("is-dragging");
+        workspace.classList.remove("is-dragging", "is-resizing");
         previous.target?.classList.remove("drop-valid", "drop-invalid");
         previous.source.classList.remove("drag-source");
         previous.item?.classList.remove("dragging");
@@ -263,6 +273,9 @@ export function initialize(workspace, server) {
         if (completed.guestId) {
             await commit("DropGuest", completed.guestId, target?.dataset.seatId ?? null,
                 target?.hasAttribute("data-drop-unplaced") ?? false);
+        } else if (completed.resize) {
+            await resizeDecoration(completed.item, completed.size);
+            clearResizePreview(completed.item);
         } else if (completed.connection) {
             endConnectionAdjustment();
             if (completed.snap)
@@ -274,6 +287,21 @@ export function initialize(workspace, server) {
                 await moveItem(completed.item, completed.position);
             clearItemPosition(completed.item);
         }
+    }
+
+    function decorationSizeChanges(decoration) {
+        return prepareDecorationResize(decoration, roomWidth, roomHeight, minimumDecorationSide);
+    }
+
+    async function resizeDecoration(item, size) {
+        if (size?.changed)
+            await commit("ResizeDecoration", item.dataset.decorationId, size.width, size.height);
+    }
+
+    function clearResizePreview(item) {
+        clearItemPosition(item);
+        item.style.removeProperty("--resized-width");
+        item.style.removeProperty("--resized-height");
     }
 
     function moveItem(item, position) {
@@ -291,6 +319,8 @@ export function initialize(workspace, server) {
         const canceled = clearDrag();
         if (canceled?.connection)
             endConnectionAdjustment();
+        else if (canceled?.started && canceled.resize)
+            clearResizePreview(canceled.item);
         else if (canceled?.started && !canceled.guestId)
             clearItemPosition(canceled.item);
     }
@@ -299,7 +329,11 @@ export function initialize(workspace, server) {
     window.addEventListener("pointermove", onPointerMove, { ...options, passive: false });
     window.addEventListener("pointerup", onPointerUp, options);
     window.addEventListener("pointercancel", cancelDrag, options);
-    workspace.addEventListener("lostpointercapture", cancelDrag, options);
+    workspace.addEventListener("lostpointercapture", event => {
+        // A touch transfers its automatic capture from the pressed button to the workspace.
+        if (event.target === workspace)
+            cancelDrag(event);
+    }, options);
     window.addEventListener("blur", () => cancelDrag(), options);
     workspace.addEventListener("click", event => {
         if (suppressClick && event.detail > 0) {
@@ -315,6 +349,10 @@ export function initialize(workspace, server) {
         endConnectionAdjustment();
         if (button.hasAttribute("data-reconnect"))
             beginConnectionAdjustment(button);
+        if (button.hasAttribute("data-focus-resize")) {
+            const handle = button.closest("[data-decoration]").querySelector("[data-resize-decoration]");
+            requestAnimationFrame(() => handle.focus({ preventScroll: true }));
+        }
     }, options);
 
     const directions = new Map([
@@ -329,11 +367,20 @@ export function initialize(workspace, server) {
             return;
         }
 
-        const source = event.target.closest("[data-room-item-source]");
-        if (!source || source.disabled || pending || drag)
+        const source = event.target.closest("[data-room-item-source], [data-resize-decoration]");
+        if (!source || source.disabled || source.getAttribute("aria-disabled") === "true" || pending || drag)
             return;
 
         const decoration = source.closest("[data-decoration]");
+        if (source.hasAttribute("data-resize-decoration")) {
+            const direction = directions.get(event.key);
+            if (direction) {
+                event.preventDefault();
+                const [x, y] = direction;
+                void resizeDecoration(decoration, decorationSizeChanges(decoration)(x / 2, y / 2));
+            }
+            return;
+        }
         if (connection && !decoration) {
             if (connection.source === source.closest("[data-table-piece]"))
                 moveConnectionWithKeyboard(event, connection);

@@ -21,10 +21,12 @@
             <div class="room-space" data-room-space
                  data-width="@RoomGeometry.Width" data-height="@RoomGeometry.Height" data-contact="@RoomBounds.MinimumContact"
                  data-edge-tolerance="@Number(RoomBounds.EdgeTolerance)" data-frame-width="@TableGroup.FrameWidth"
+                 data-min-decoration-side="@RoomDecoration.MinimumSideCm"
                  style="width: @(RoomGeometry.Width)px; height: @(RoomGeometry.Height)px">
                 @if (Decorations.Count > 0)
                 {
                     <span id="room-decoration-keys" hidden>Brug piletasterne til at flytte eller R til at dreje 90 grader.</span>
+                    <span id="room-decoration-resize-keys" hidden>Brug højre og venstre piletast til at ændre bredden og op og ned til at ændre dybden.</span>
                 }
                 @foreach (var decoration in Decorations)
                 {
