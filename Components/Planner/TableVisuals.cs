@@ -6,6 +6,13 @@ namespace Bryllupsbordplan.Components.Planner;
 
 internal static class TableVisuals
 {
+    internal static IReadOnlyList<(string Hex, string Name)> Colors { get; } =
+    [
+        ("#C7DCBF", "Salviegrøn"), ("#D7CDEB", "Lavendel"), ("#EFC9CD", "Rosé"),
+        ("#F4E9D1", "Elfenben"), ("#BFCFDA", "Støvblå"), ("#E7A24C", "Gylden"),
+        ("#216B5A", "Skovgrøn"), ("#6E364F", "Bordeaux")
+    ];
+
     internal static string Number(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
 
     internal static string DefaultColor(TableShape shape) => shape switch
@@ -34,33 +41,12 @@ internal static class TableVisuals
         return channel <= .04045 ? channel / 12.92 : Math.Pow((channel + .055) / 1.055, 2.4);
     }
 
-    internal static string FrameStyle(TableRowView row)
+    internal static string FrameStyle(TableGroupView group, TableView table)
     {
-        const int border = TableRowLayout.FrameWidth;
-        double height = row.Tables.Max(table => table.Layout.Height) + border * 2;
-        double width = row.Tables.Sum(table => table.Layout.Width) + border * 2;
-        double x = border;
-        List<string> top = [];
-        List<string> bottom = [];
-
-        for (int index = 0; index < row.Tables.Count; index++)
-        {
-            var surface = row.Tables[index].Layout;
-            double left = index == 0 ? 0 : x +
-                (row.Tables[index - 1].Layout.Height >= surface.Height ? border : -border);
-            x += surface.Width;
-            double right = index == row.Tables.Count - 1 ? width : x +
-                (surface.Height >= row.Tables[index + 1].Layout.Height ? border : -border);
-            double inset = (height - surface.Height) / 2 - border;
-            top.Add($"{Number(left)}px {Number(inset)}px");
-            top.Add($"{Number(right)}px {Number(inset)}px");
-            bottom.Add($"{Number(left)}px {Number(height - inset)}px");
-            bottom.Add($"{Number(right)}px {Number(height - inset)}px");
-        }
-        bottom.Reverse();
-
-        double start = -row.Tables[0].Layout.Width / 2 - border;
-        return $"left:{Number(start)}px;top:{Number(-height / 2)}px;width:{Number(width)}px;height:{Number(height)}px;" +
-            $"clip-path:polygon({string.Join(",", top.Concat(bottom))})";
+        const int border = TableGroup.FrameWidth;
+        double left = table.Position.X - group.Position.X - table.Layout.Width / 2 - border;
+        double top = table.Position.Y - group.Position.Y - table.Layout.Height / 2 - border;
+        return $"left:{Number(left)}px;top:{Number(top)}px;width:{Number(table.Layout.Width + 2 * border)}px;" +
+            $"height:{Number(table.Layout.Height + 2 * border)}px";
     }
 }

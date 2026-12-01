@@ -5,7 +5,7 @@ namespace Bryllupsbordplan.Application;
 public sealed record SeatView(Guid Id, int Number, RoomPoint Position, GuestView? Guest, bool IsActive);
 
 public sealed record TableView(
-    Guid Id, string Name, TableShape Shape, RoomPoint Position, string? Color,
+    Guid Id, string Name, TableShape Shape, RoomPoint Position, string? Color, TableSize? Size, int Rotation,
     FurnitureLayout Layout, IReadOnlyList<SeatView> Seats)
 {
     public int Capacity => Seats.Count;
@@ -14,11 +14,13 @@ public sealed record TableView(
     public int Available => UsableSeats - Occupied;
 }
 
-public sealed record TableRowView(IReadOnlyList<TableView> Tables, RowBounds Bounds)
+public sealed record TableConnectionView(TableView First, TableView Second);
+
+public sealed record TableGroupView(
+    IReadOnlyList<TableView> Tables, RoomBounds Bounds, IReadOnlyList<TableConnectionView> Connections)
 {
     public Guid Id => Tables[0].Id;
     public RoomPoint Position => Tables[0].Position;
-    public bool CanJoin => Tables[0].Shape != TableShape.Round;
     public bool IsJoined => Tables.Count > 1;
     public string Name => string.Join(" + ", Tables.Select(table => table.Name));
 }
@@ -36,7 +38,7 @@ public sealed record PlanStatistics(int Guests, int Placed, int Tables, int Seat
 }
 
 public sealed record PlanSnapshot(
-    IReadOnlyList<TableView> Tables, IReadOnlyList<GuestView> Guests, IReadOnlyList<TableRowView> Rows)
+    IReadOnlyList<TableView> Tables, IReadOnlyList<GuestView> Guests, IReadOnlyList<TableGroupView> Groups)
 {
     public static PlanSnapshot Empty { get; } = new([], [], []);
 
@@ -57,25 +59,29 @@ public sealed record PlanSnapshot(
             System.Globalization.CultureInfo.GetCultureInfo("da-DK"), ignoreCase: true)).ToArray();
         var occupants = guests.Where(guest => guest.SeatId.HasValue)
             .ToDictionary(guest => guest.SeatId!.Value);
-        var rows = plan.Rows()
+        var groups = plan.Groups()
             .OrderBy(row => row.Tables.Min(part => part.Table.CreatedAt))
             .ThenBy(row => row.Tables[0].Table.Id)
-            .Select(row =>
+            .Select(group =>
             {
-                var tables = row.Tables.Select(part =>
+                var covered = group.CoveredSeats();
+                var tables = group.Tables.Select(part =>
                 {
                     var table = part.Table;
                     var seats = part.Seats.Select((seat, index) => new SeatView(
                         seat.Id, seat.Number, part.Furniture.Chairs[index], occupants.GetValueOrDefault(seat.Id),
-                        !row.ClosedSeats.Contains(seat.Id))).ToArray();
-                    return new TableView(table.Id, table.Name, table.Shape, new RoomPoint(table.X, table.Y),
-                        table.Color, part.Furniture, seats);
+                        !covered.Contains(seat.Id))).ToArray();
+                    return new TableView(table.Id, table.Name, table.Shape, part.Position,
+                        table.Color, part.Size, part.Rotation, part.Furniture, seats);
                 }).ToArray();
-                return new TableRowView(tables, row.Bounds);
+                var byId = tables.ToDictionary(table => table.Id);
+                var connections = plan.Links.Where(link => byId.ContainsKey(link.FirstTableId))
+                    .Select(link => new TableConnectionView(byId[link.FirstTableId], byId[link.SecondTableId])).ToArray();
+                return new TableGroupView(tables, group.Bounds, connections);
             }).ToArray();
-        var tablesById = rows.SelectMany(row => row.Tables).ToDictionary(table => table.Id);
+        var tablesById = groups.SelectMany(group => group.Tables).ToDictionary(table => table.Id);
         var ordered = plan.Tables.OrderBy(table => table.CreatedAt).ThenBy(table => table.Id)
             .Select(table => tablesById[table.Id]).ToArray();
-        return new PlanSnapshot(ordered, guests, rows);
+        return new PlanSnapshot(ordered, guests, groups);
     }
 }

@@ -16,14 +16,15 @@ SQLite-filen `AppData/bordplan.db` oprettes automatisk første gang. Når du åb
 
 ## Afprøv funktionerne
 
-1. **Opret borde.** Start med det tomme lokale. Brug **Tilføj bord** til at oprette et rundt bord med otte stole, et firkantet bord og et rektangulært bord. Vælg en farve under **Bordfarve**, og åbn bordet igen for at skifte farve. Prøv også at annullere, genbruge et navn og indtaste 0, 21 eller 1,5 som antal stole.
+1. **Opret borde.** Brug **Tilføj bord**, vælg en form, og indtast målene i centimeter. Et rektangulært bord på 320 × 80 cm giver ti stole med beregningen på cirka 80 cm bordkant pr. person. Vælg en af de otte farver under **Bordfarve**, og åbn bordet igen for at skifte farve.
 2. **Tilføj gæster.** Skriv for eksempel Anna Jensen, vælg **Vælg emoji**, og prøv et portræt med briller. Klik **Brug emoji** og derefter på plusknappen ved navnefeltet. Prøv også at tilføje ` anna  JENSEN `. Listen skal stadig indeholde én Anna Jensen.
 3. **Prøv træk og slip.** Træk Anna fra **Ikke placeret** til en bestemt stol, og se hendes navn ved emojien. Prøv at slippe Peter på Annas stol, på gulvet og på selve bordet. Flyt derefter Anna til en ledig stol ved samme bord og videre til et andet bord. Træk hende tilbage til **Ikke placeret** for at frigive stolen.
 4. **Flyt et bord.** Placér Peter ved et bord, og træk bordet hen til kanten af lokalet. Stolene og Peter følger med. Tjek, at et andet bord bliver stående, og at Peters stol har samme nummer.
-5. **Redigér.** Klik på et bord eller blyanten i bordoversigten. Ændr navnet og sænk antallet af stole. Vælg præcis de ledige stole, der skal fjernes. Optagede stole er låst. Beholdte stole beholder deres numre og gæster, og stolene fordeles rundt om bordet igen. Hvis bordet får brug for mere plads ved væggen, justeres positionen, så det kan være i lokalet. Prøv også at skifte navn på en placeret gæst.
+5. **Redigér.** Klik på et bord eller blyanten i bordoversigten. Ændr navnet, og gør bordet mindre for at reducere antallet af stole. Ældre borde med et manuelt stoleantal kan stadig redigeres via **Antal stole**. Vælg præcis de ledige stole, der skal fjernes. Optagede stole er låst. Prøv også at skifte navn på en placeret gæst.
 6. **Prøv sletning.** Åbn sletning af et bord med en gæst. Annullér først, og bekræft derefter. Gæsten dukker op under **Ikke placeret**. Slet til sidst en placeret gæst, og tjek, at stolen bliver ledig.
 7. **Kontrollér lagring.** Sammenlign tallene i overblikket med stolene i lokalet. Luk appen med `Ctrl+C`, start den med samme kommando, og tjek positioner, navne, stole og gæsteplaceringer.
-8. **Byg en bordrække.** Placér en gæst på en stol ved den højre ende af et rektangulært bord. Klik **Sæt i forlængelse**, vælg bordet til venstre og et firkantet bord til højre, og bekræft. Se efter, at gæsten står under **Ikke placeret**, og at stolene ved samlingen er skjult. Tilføj et tredje bord, og træk rækken ved at tage fat i et af bordene. Brug **Del mellem …** under **Borde** til at åbne én samling og få stolene tilbage.
+8. **Byg et U.** Opret et rektangulært bord på 320 × 80 cm og to på 160 × 80 cm. Tryk **R**, når de to korte borde har fokus, eller brug drejeknappen under **Borde**. Træk deres korte ender op til hver sin ende af den lange bordkant. Slip, når en kant markeres. Bekræft, hvis gæster på dækkede stole skal flyttes til **Ikke placeret**. De frie stole mellem samlingerne kan bruges. Brug **Del mellem …** under **Borde** for at åbne én samling og få dens stole tilbage.
+9. **Brug zoom.** Brug **+** og **−** under lokalet. Scroll i lokalet, når du er zoomet ind, og klik på procenten for at vende tilbage til 100 %. Hold **Alt** nede, hvis et bord skal flyttes frit tæt på andre borde.
 
 Du kan også vælge en gæst med et klik og derefter klikke på en stol. Når et bord har tastaturfokus, flytter piletasterne bordet.
 
@@ -40,12 +41,12 @@ SOLID bruges gennem tydelige ansvarsområder og en afhængighed af grænsefladen
 
 Gæsten ejer sit portrætvalg og sit brillevalg. SQLite gemmer valgene som en del af gæsten. Blazor genbruger portrætkomponenten i emojivælgeren, gæstelisten og lokalet, mens JavaScript placerer navneskiltene omkring stolene. En database fra den oprindelige version opgraderes automatisk, så dens gæster starter med et neutralt portræt.
 
-Bordfarven gemmes på bordet. Hver samling er en gemt forbindelse fra højre ende på ét bord til venstre ende på det næste. Bordplanen udleder både rækkens placering og de aktive stole fra forbindelserne. Når en samling bekræftes, gemmes forbindelsen, de nye positioner og de berørte gæsters ændrede placering i én SQLite-transaktion.
+Bordet ejer sin farve, sine mål og sin rotation. Hver samling gemmes som en forbindelse mellem to borde. C# validerer placeringen og beregner, hvilke stole et andet bord dækker. JavaScript viser den foreslåede samling under træk og styrer zoom i browseren. SQLite gemmer forbindelsen, bordpositionerne og eventuelle ændrede gæsteplaceringer i én transaktion.
 
 Pointer-events driver træk og slip. Et regulært udtryk samler gentagne mellemrum i navne. Blazor vedligeholder forbindelsen til serveren med SignalR. SQLite håndterer samtidige databaseændringer, og et unikt indeks beskytter hver stol mod dobbeltplacering.
 
 ## Senere funktioner
 
-**Should have** omfatter zoom, skift af form på eksisterende borde, gæstesøgning, færdigstatus og nulstilling. **Could have** omfatter rotation, sletning ved at trække en gæst til en skraldespand og bytning af to gæsters pladser.
+**Should have** omfatter skift af form på eksisterende borde, gæstesøgning, færdigstatus og nulstilling. **Could have** omfatter sletning ved at trække en gæst til en skraldespand og bytning af to gæsters pladser.
 
-Første version arbejder med ét lokale og én bordplan til brug på computer. Borde kan overlappe, sådan som kravspecifikationen tillader.
+Lokalet svarer til 12,8 × 8,0 meter. Appen understøtter op til 20 stole pr. bord. Borde, der står frit, kan overlappe.

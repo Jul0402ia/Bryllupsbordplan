@@ -7,19 +7,28 @@ public enum TableShape
     Rectangle
 }
 
-public readonly record struct RoomPoint(double X, double Y);
+public readonly record struct RoomPoint(double X, double Y)
+{
+    public static RoomPoint operator +(RoomPoint a, RoomPoint b) => new(a.X + b.X, a.Y + b.Y);
+    public static RoomPoint operator -(RoomPoint a, RoomPoint b) => new(a.X - b.X, a.Y - b.Y);
+    internal RoomPoint TurnRight() => new(-Y, X);
+}
+
+public readonly record struct TableSize(int LengthCm, int WidthCm);
 
 public enum TableSide { Top, Right, Bottom, Left }
 
 public sealed record FurnitureLayout(
-    double Width, double Height, double HalfWidth, double HalfHeight,
-    IReadOnlyList<RoomPoint> Chairs, IReadOnlyList<TableSide>? ChairSides = null);
+    double Width, double Height, double HalfWidth, double HalfHeight, IReadOnlyList<RoomPoint> Chairs);
 
 public static class RoomGeometry
 {
     public const int Width = 1280;
     public const int Height = 800;
     public const int ChairSize = 38;
+    public const int SpacePerGuest = 80;
+    private const int ChairOffset = 31;
+    private const int ChairClearance = ChairSize / 2 + 4;
 
     public static RoomPoint StartingPosition(int tableCount) =>
         new(148 + (tableCount % 5) * 246, 115 + (tableCount / 5) * 190);
@@ -29,6 +38,9 @@ public static class RoomGeometry
         if (!double.IsFinite(position.X) || !double.IsFinite(position.Y))
             throw new PlanRuleException("Bordet skal placeres inden for lokalet.");
 
+        if (layout.HalfWidth * 2 > Width || layout.HalfHeight * 2 > Height)
+            throw new PlanRuleException("Bordet eller gruppen er for stor til lokalet.");
+
         return new(
             Math.Clamp(position.X, layout.HalfWidth, Width - layout.HalfWidth),
             Math.Clamp(position.Y, layout.HalfHeight, Height - layout.HalfHeight));
@@ -36,8 +48,8 @@ public static class RoomGeometry
 
     public static FurnitureLayout Create(TableShape shape, int capacity)
     {
-        const int clearance = ChairSize / 2 + 4;
-        const int offset = 31;
+        const int clearance = ChairClearance;
+        const int offset = ChairOffset;
 
         if (shape == TableShape.Round)
         {
@@ -63,7 +75,6 @@ public static class RoomGeometry
             width = height = Math.Max(width, height);
 
         List<RoomPoint> positions = [];
-        List<TableSide> sides = [];
         for (int side = 0; side < counts.Length; side++)
         {
             for (int index = 1; index <= counts[side]; index++)
@@ -76,12 +87,91 @@ public static class RoomGeometry
                     2 => new(-fraction * width, height / 2 + offset),
                     _ => new(-width / 2 - offset, -fraction * height)
                 });
-                sides.Add((TableSide)side);
             }
         }
 
         double halfWidth = Math.Max(width / 2, positions.Max(point => Math.Abs(point.X)) + clearance);
         double halfHeight = Math.Max(height / 2, positions.Max(point => Math.Abs(point.Y)) + clearance);
-        return new(width, height, halfWidth, halfHeight, positions, sides);
+        return new(width, height, halfWidth, halfHeight, positions);
+    }
+
+    public static int SeatCapacity(TableShape shape, TableSize size)
+    {
+        ValidateSize(shape, size);
+        int places = shape == TableShape.Round
+            ? (int)(Math.PI * size.LengthCm / SpacePerGuest)
+            : 2 * (size.LengthCm / SpacePerGuest + size.WidthCm / SpacePerGuest);
+        if (places == 0)
+            throw new PlanRuleException($"Bordet skal have plads til mindst én stol med ca. {SpacePerGuest} cm bordkant.");
+        return Math.Min(places, SeatingPlan.MaxSeatsPerTable);
+    }
+
+    internal static FurnitureLayout Layout(TableShape shape, int seats, TableSize? size, int rotation)
+    {
+        var layout = size is { } measured ? MeasuredLayout(shape, measured, seats) : Create(shape, seats);
+        if (rotation == 0)
+            return layout;
+
+        var chairs = layout.Chairs.Select(point => rotation switch
+        {
+            1 => point.TurnRight(),
+            2 => new RoomPoint(-point.X, -point.Y),
+            _ => new RoomPoint(point.Y, -point.X)
+        }).ToArray();
+        return rotation == 2
+            ? layout with { Chairs = chairs }
+            : new(layout.Height, layout.Width, layout.HalfHeight, layout.HalfWidth, chairs);
+    }
+
+    private static void ValidateSize(TableShape shape, TableSize size)
+    {
+        if (size.LengthCm <= 0 || size.WidthCm <= 0 || size.LengthCm > Width || size.WidthCm > Width)
+            throw new PlanRuleException("Angiv bordets mål i hele centimeter, så det kan være i lokalet.");
+        if (shape != TableShape.Rectangle && size.LengthCm != size.WidthCm)
+            throw new PlanRuleException("Angiv ét mål for et rundt eller firkantet bord.");
+    }
+
+    private static FurnitureLayout MeasuredLayout(TableShape shape, TableSize size, int seats)
+    {
+        double width = size.LengthCm;
+        double height = size.WidthCm;
+        if (shape == TableShape.Round)
+        {
+            double orbit = width / 2 + ChairOffset;
+            var chairs = Enumerable.Range(0, seats).Select(index =>
+            {
+                double angle = index * (2 * Math.PI / seats) - Math.PI / 2;
+                return new RoomPoint(orbit * Math.Cos(angle), orbit * Math.Sin(angle));
+            }).ToArray();
+            return new(width, height, orbit + ChairClearance, orbit + ChairClearance, chairs);
+        }
+
+        int[] limits = [size.LengthCm / SpacePerGuest, size.WidthCm / SpacePerGuest,
+            size.LengthCm / SpacePerGuest, size.WidthCm / SpacePerGuest];
+        int total = limits.Sum();
+        int[] counts = limits.Select(limit => limit * seats / total).ToArray();
+        foreach (int side in Enumerable.Range(0, 4)
+            .OrderByDescending(side => limits[side] * seats % total).Take(seats - counts.Sum()))
+            counts[side]++;
+
+        List<RoomPoint> positions = [];
+        for (int side = 0; side < counts.Length; side++)
+        {
+            for (int index = 0; index < counts[side]; index++)
+            {
+                double fraction = (index + .5) / counts[side] - .5;
+                positions.Add(side switch
+                {
+                    0 => new(fraction * width, -height / 2 - ChairOffset),
+                    1 => new(width / 2 + ChairOffset, fraction * height),
+                    2 => new(-fraction * width, height / 2 + ChairOffset),
+                    _ => new(-width / 2 - ChairOffset, -fraction * height)
+                });
+            }
+        }
+
+        double halfWidth = Math.Max(width / 2, positions.Max(point => Math.Abs(point.X)) + ChairClearance);
+        double halfHeight = Math.Max(height / 2, positions.Max(point => Math.Abs(point.Y)) + ChairClearance);
+        return new(width, height, halfWidth, halfHeight, positions);
     }
 }

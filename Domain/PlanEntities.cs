@@ -9,28 +9,34 @@ public sealed class PlanTable
     public string NameKey { get; private set; } = "";
     public TableShape Shape { get; private set; }
     public string? Color { get; private set; }
+    public int? LengthCm { get; private set; }
+    public int? WidthCm { get; private set; }
+    public int Rotation { get; private set; }
     public double X { get; private set; }
     public double Y { get; private set; }
     public DateTime CreatedAt { get; private set; }
     public IReadOnlyList<Seat> Seats => _seats;
+    public TableSize? Size => LengthCm is int length && WidthCm is int width ? new(length, width) : null;
 
     private PlanTable() { }
 
-    internal PlanTable(string name, TableShape shape, int capacity, RoomPoint position, string? color)
+    internal PlanTable(string name, TableShape shape, int capacity, RoomPoint position, string? color, TableSize? size)
     {
         Id = Guid.NewGuid();
         CreatedAt = DateTime.UtcNow;
         Shape = shape;
-        Edit(name, color);
+        Edit(name, color, size);
         SetSeats(PlanSeats(capacity, new HashSet<Guid>()));
-        SetPosition(RoomGeometry.Fit(position, RoomGeometry.Create(Shape, capacity)));
+        SetPosition(RoomGeometry.Fit(position, RoomGeometry.Layout(Shape, capacity, size, Rotation)), Rotation);
     }
 
-    internal void Edit(string name, string? color)
+    internal void Edit(string name, string? color, TableSize? size)
     {
         Name = name;
         NameKey = PlanNames.Key(name);
         Color = color;
+        LengthCm = size?.LengthCm;
+        WidthCm = size?.WidthCm;
     }
 
     internal IReadOnlyList<Seat> PlanSeats(int capacity, IReadOnlySet<Guid> removedSeats)
@@ -50,25 +56,30 @@ public sealed class PlanTable
         _seats.AddRange(seats);
     }
 
-    internal void SetPosition(RoomPoint point)
+    internal void SetPosition(RoomPoint point, int rotation)
     {
         X = point.X;
         Y = point.Y;
+        Rotation = rotation;
     }
 }
 
 public sealed class TableLink
 {
-    public Guid LeftTableId { get; private set; }
-    public Guid RightTableId { get; private set; }
+    public Guid FirstTableId { get; private set; }
+    public Guid SecondTableId { get; private set; }
 
     private TableLink() { }
 
-    internal TableLink(Guid leftTableId, Guid rightTableId)
+    internal TableLink(Guid firstTableId, Guid secondTableId)
     {
-        LeftTableId = leftTableId;
-        RightTableId = rightTableId;
+        FirstTableId = firstTableId;
+        SecondTableId = secondTableId;
     }
+
+    internal bool Touches(Guid tableId) => FirstTableId == tableId || SecondTableId == tableId;
+
+    internal Guid Other(Guid tableId) => FirstTableId == tableId ? SecondTableId : FirstTableId;
 }
 
 public sealed class Seat

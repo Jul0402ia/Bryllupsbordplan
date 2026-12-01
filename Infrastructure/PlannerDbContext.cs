@@ -13,6 +13,7 @@ public sealed class PlannerDbContext(DbContextOptions<PlannerDbContext> options)
     protected override void OnModelCreating(ModelBuilder model)
     {
         var tables = model.Entity<PlanTable>();
+        tables.Ignore(table => table.Size);
         tables.Property(table => table.Id).ValueGeneratedNever();
         tables.HasIndex(table => table.NameKey).IsUnique();
         tables.HasMany(table => table.Seats).WithOne()
@@ -20,14 +21,13 @@ public sealed class PlannerDbContext(DbContextOptions<PlannerDbContext> options)
         tables.Navigation(table => table.Seats).UsePropertyAccessMode(PropertyAccessMode.Field);
 
         var links = model.Entity<TableLink>();
-        links.HasKey(link => link.LeftTableId);
-        links.Property(link => link.LeftTableId).ValueGeneratedNever();
-        links.HasIndex(link => link.RightTableId).IsUnique();
-        links.HasOne<PlanTable>().WithOne().HasForeignKey<TableLink>(link => link.LeftTableId)
+        links.HasKey(link => new { link.FirstTableId, link.SecondTableId });
+        links.HasOne<PlanTable>().WithMany().HasForeignKey(link => link.FirstTableId)
             .OnDelete(DeleteBehavior.Cascade);
-        links.HasOne<PlanTable>().WithOne().HasForeignKey<TableLink>(link => link.RightTableId)
+        links.HasOne<PlanTable>().WithMany().HasForeignKey(link => link.SecondTableId)
             .OnDelete(DeleteBehavior.Cascade);
-        links.ToTable("TableLinks", table => table.HasCheckConstraint("DifferentTables", "LeftTableId <> RightTableId"));
+        links.ToTable("TableConnections",
+            table => table.HasCheckConstraint("DifferentTables", "FirstTableId <> SecondTableId"));
 
         var seats = model.Entity<Seat>();
         seats.Property(seat => seat.Id).ValueGeneratedNever();
