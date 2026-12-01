@@ -1,6 +1,6 @@
 @{
     var footprint = Decoration.Size.Orient(Decoration.Rotation);
-    string name = DecorationCatalog.Name(Decoration.Kind);
+    var (name, imagePath) = DecorationCatalog.For(Decoration.Kind);
     string actionsId = $"decoration-actions-{Decoration.Id:N}";
     string dimensionsId = $"decoration-dimensions-{Decoration.Id:N}";
     string style = $"--decoration-x:{Number(Decoration.Position.X)}px;--decoration-y:{Number(Decoration.Position.Y)}px;" +
@@ -13,13 +13,13 @@
      style="@style">
     <button class="decoration-surface" type="button" data-drag-decoration data-room-item-source disabled="@Disabled"
             title="@name" aria-label="@name" aria-describedby="room-decoration-keys" popovertarget="@actionsId">
-        <img src="@DecorationCatalog.ImagePath(Decoration.Kind)" alt="" draggable="false"
+        <img src="@imagePath" alt="" draggable="false"
              style="rotate: @(Decoration.Rotation * 90)deg;" />
     </button>
     <button class="decoration-resize-handle" type="button" data-resize-decoration
             aria-disabled="@(Disabled ? "true" : "false")" aria-label="Ændr størrelsen på @name"
             aria-describedby="room-decoration-resize-keys @dimensionsId" title="Træk for at ændre størrelsen">
-        <span aria-hidden="true">↘</span>
+        <span aria-hidden="true"></span>
     </button>
     <div class="room-item-actions decoration-actions" popover="auto" id="@actionsId" role="group" aria-label="Handlinger for @name">
         <strong class="room-item-actions-title">@name</strong>

@@ -18,14 +18,19 @@ public sealed class SeatingPlan(
     public IReadOnlyList<TableLink> Links => _links;
     public RoomFloor Floor => _room.Floor;
     public IReadOnlyList<RoomDecoration> Decorations => _decorations;
+    internal IEnumerable<RoomDecoration> ActiveDecorations =>
+        _decorations.Where(decoration => RoomDecoration.IsAvailable(decoration.Kind));
 
     public void ChangeRoomFloor(RoomFloor floor) => _room.ChangeFloor(floor);
 
     public void AddDecoration(DecorationKind kind)
     {
+        if (!RoomDecoration.IsAvailable(kind))
+            throw new PlanRuleException("Vælg en dekoration fra listen.");
+
         var furniture = Groups().SelectMany(group => group.Tables).Select(part =>
             RoomBounds.Around(part.Position, part.Furniture.HalfWidth, part.Furniture.HalfHeight));
-        var occupied = furniture.Concat(_decorations.Select(decoration => decoration.Bounds));
+        var occupied = furniture.Concat(ActiveDecorations.Select(decoration => decoration.Bounds));
         _decorations.Add(new RoomDecoration(kind, DecorationPlacement.Find(kind, occupied)));
     }
 
@@ -38,7 +43,7 @@ public sealed class SeatingPlan(
     public void DeleteDecoration(Guid id) => _decorations.Remove(FindDecoration(id));
 
     private RoomDecoration FindDecoration(Guid id) =>
-        _decorations.Find(decoration => decoration.Id == id)
+        ActiveDecorations.FirstOrDefault(decoration => decoration.Id == id)
         ?? throw new PlanRuleException("Dekorationen findes ikke længere.");
 
     public void AddTable(string rawName, TableShape shape, int capacity, string? color = null, TableSize? size = null,

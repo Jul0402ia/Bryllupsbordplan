@@ -4,6 +4,7 @@ public enum DecorationKind
 {
     Plant = 1,
     Buffet = 2,
+    // Door and Window values remain reserved for previously saved plans.
     Door = 3,
     Window = 4,
     Stage = 5
@@ -29,6 +30,9 @@ public sealed class RoomDecoration
     public int Rotation { get; private set; }
     public int WidthCm { get; private set; }
     public int DepthCm { get; private set; }
+
+    public static bool IsAvailable(DecorationKind kind) =>
+        kind is DecorationKind.Plant or DecorationKind.Buffet or DecorationKind.Stage;
 
     internal DecorationSize Size => new(WidthCm, DepthCm);
 
@@ -84,8 +88,6 @@ public sealed class RoomDecoration
     {
         DecorationKind.Plant => new(88, 84),
         DecorationKind.Buffet => new(218, 106),
-        DecorationKind.Door => new(105, 115),
-        DecorationKind.Window => new(168, 34),
         DecorationKind.Stage => new(245, 138),
         _ => throw new PlanRuleException("Vælg en dekoration fra listen.")
     };

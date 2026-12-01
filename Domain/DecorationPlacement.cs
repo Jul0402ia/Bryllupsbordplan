@@ -7,8 +7,6 @@ internal static class DecorationPlacement
         var size = RoomDecoration.DefaultSizeFor(kind);
         var desired = kind switch
         {
-            DecorationKind.Door => new RoomPoint(230, size.Height / 2.0 + 5),
-            DecorationKind.Window => new RoomPoint(860, size.Height / 2.0 + 5),
             DecorationKind.Buffet => new RoomPoint(1050, 265),
             DecorationKind.Stage => new RoomPoint(RoomGeometry.Width / 2.0, 112),
             _ => new RoomPoint(92, 250)
@@ -27,9 +25,8 @@ internal static class DecorationPlacement
         var candidates = from x in columns
                          from y in rows
                          select new RoomPoint(x, y);
-        double wallWeight = kind is DecorationKind.Door or DecorationKind.Window ? 3 : 1;
         foreach (var point in candidates.OrderBy(point =>
-            Math.Abs(point.X - desired.X) + wallWeight * Math.Abs(point.Y - desired.Y)))
+            Math.Abs(point.X - desired.X) + Math.Abs(point.Y - desired.Y)))
         {
             var bounds = size.BoundsAt(point);
             if (!obstacles.Any(bounds.Overlaps))

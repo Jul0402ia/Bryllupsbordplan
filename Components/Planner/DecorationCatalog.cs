@@ -4,15 +4,11 @@ namespace Bryllupsbordplan.Components.Planner;
 
 internal static class DecorationCatalog
 {
-    internal static string Name(DecorationKind kind) => kind switch
+    internal static (string Name, string ImagePath) For(DecorationKind kind) => kind switch
     {
-        DecorationKind.Plant => "Plante",
-        DecorationKind.Buffet => "Buffetbord",
-        DecorationKind.Door => "Dør",
-        DecorationKind.Window => "Vindue",
-        DecorationKind.Stage => "Scene",
+        DecorationKind.Plant => ("Plante", "decorations/plant.webp"),
+        DecorationKind.Buffet => ("Buffetbord", "decorations/buffet-overhead.webp"),
+        DecorationKind.Stage => ("Scene", "decorations/stage.webp"),
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
-
-    internal static string ImagePath(DecorationKind kind) => $"decorations/{kind.ToString().ToLowerInvariant()}.webp";
 }
