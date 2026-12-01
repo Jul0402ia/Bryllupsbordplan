@@ -11,6 +11,7 @@ public sealed class PlanTable
     public string? Color { get; private set; }
     public int? LengthCm { get; private set; }
     public int? WidthCm { get; private set; }
+    public int SeatSpacingCm { get; private set; } = RoomGeometry.MinimumSeatSpacingCm;
     public int Rotation { get; private set; }
     public double X { get; private set; }
     public double Y { get; private set; }
@@ -20,23 +21,24 @@ public sealed class PlanTable
 
     private PlanTable() { }
 
-    internal PlanTable(string name, TableShape shape, int capacity, RoomPoint position, string? color, TableSize? size)
+    internal PlanTable(string name, TableShape shape, int capacity, RoomPoint position, string? color, TableSize? size, int seatSpacingCm)
     {
         Id = Guid.NewGuid();
         CreatedAt = DateTime.UtcNow;
         Shape = shape;
-        Edit(name, color, size);
+        Edit(name, color, size, seatSpacingCm);
         SetSeats(PlanSeats(capacity, new HashSet<Guid>()));
-        SetPosition(RoomGeometry.Fit(position, RoomGeometry.Layout(Shape, capacity, size, Rotation)), Rotation);
+        SetPosition(RoomGeometry.Fit(position, RoomGeometry.Layout(Shape, capacity, size, Rotation, seatSpacingCm)), Rotation);
     }
 
-    internal void Edit(string name, string? color, TableSize? size)
+    internal void Edit(string name, string? color, TableSize? size, int seatSpacingCm)
     {
         Name = name;
         NameKey = PlanNames.Key(name);
         Color = color;
         LengthCm = size?.LengthCm;
         WidthCm = size?.WidthCm;
+        SeatSpacingCm = seatSpacingCm;
     }
 
     internal IReadOnlyList<Seat> PlanSeats(int capacity, IReadOnlySet<Guid> removedSeats)

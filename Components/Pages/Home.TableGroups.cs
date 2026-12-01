@@ -10,12 +10,12 @@ public partial class Home
     private IReadOnlyList<AffectedGuest>? _joinPreview;
 
     [JSInvokable]
-    public Task AttachTable(Guid movingId, Guid targetId, double x, double y) => InvokeAsync(async () =>
+    public Task AttachTable(Guid movingId, Guid targetId, double x, double y, Guid? replacingNeighborId) => InvokeAsync(async () =>
     {
         if (Disabled || _dialog != DialogKind.None)
             return;
 
-        var request = new TableJoin(movingId, targetId, new RoomPoint(x, y));
+        var request = new TableJoin(movingId, targetId, new RoomPoint(x, y), replacingNeighborId);
         var affected = await PreviewJoinAsync(request, ShowNotice);
         if (Disabled || _dialog != DialogKind.None)
             return;
@@ -80,6 +80,6 @@ public partial class Home
 
     private Task RotateTableAsync(Guid tableId) => ApplyAsync(() => Plans.RotateTableAsync(tableId), ShowNotice);
 
-    private Task SplitTablesAsync(Guid firstId, Guid secondId) =>
-        ApplyAsync(() => Plans.SplitTablesAsync(firstId, secondId), ShowNotice);
+    private Task SplitTablesAsync(TableConnectionView connection) =>
+        ApplyAsync(() => Plans.SplitTablesAsync(connection.First.Id, connection.Second.Id), ShowNotice);
 }

@@ -38,21 +38,25 @@
                         }
                         @foreach (var table in group.Tables)
                         {
+                            var connections = group.Connections.Where(connection => connection.Touches(table.Id)).ToArray();
+                            var actionsId = $"table-actions-{table.Id:N}";
                             <div @key="table.Id" class="table-piece shape-@table.Shape.ToString().ToLowerInvariant()"
-                                 data-table-piece data-table-id="@table.Id"
+                                 data-table-piece data-table-id="@table.Id" data-table-name="@table.Name"
+                                 data-neighbors="@string.Join(" ", connections.Select(connection => connection.Other(table.Id).Id))"
                                  data-x="@Number(table.Position.X)" data-y="@Number(table.Position.Y)"
                                  data-half-width="@Number(table.Layout.HalfWidth)" data-half-height="@Number(table.Layout.HalfHeight)"
                                  data-width="@Number(table.Layout.Width)" data-height="@Number(table.Layout.Height)" data-rotation="@table.Rotation"
                                  style="@TableStyle(table, group)">
                                 <button class="table-surface" type="button" disabled="@Disabled" data-drag-table
                                         title="@table.Name · @table.Available ledige af @table.UsableSeats"
-                                        aria-label="@MoveLabel(table, group)"
-                                        @onclick="() => EditTable.InvokeAsync(table)">
+                                        aria-label="@MoveLabel(table, group)" popovertarget="@actionsId">
                                     <span class="table-linen">
                                         <span class="table-name">@table.Name</span>
                                         <span class="table-booking">@table.Occupied / @table.UsableSeats</span>
                                     </span>
                                 </button>
+                                <TableActions Id="@actionsId" Table="table" Connections="connections" Disabled="Disabled"
+                                              Edit="EditTable" Delete="DeleteTable" Rotate="RotateTable" Split="SplitConnection" />
                                 @foreach (var seat in table.Seats.Where(seat => seat.IsActive))
                                 {
                                     <button @key="seat.Id" type="button" disabled="@Disabled"
@@ -88,6 +92,9 @@
     [Parameter] public Guid? SelectedGuestId { get; set; }
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public EventCallback<TableView> EditTable { get; set; }
+    [Parameter] public EventCallback<TableView> DeleteTable { get; set; }
+    [Parameter] public EventCallback<Guid> RotateTable { get; set; }
+    [Parameter] public EventCallback<TableConnectionView> SplitConnection { get; set; }
     [Parameter] public EventCallback<SeatView> PickSeat { get; set; }
 
     private static string Number(double value) => TableVisuals.Number(value);
@@ -97,7 +104,7 @@
         $"--table-width:{Number(table.Layout.Width)}px;--table-height:{Number(table.Layout.Height)}px;" +
         TableVisuals.ColorStyle(table.Color);
     private static string MoveLabel(TableView table, TableGroupView group) =>
-        $"Rediger {table.Name}. Brug piletasterne til at flytte {(group.IsJoined ? "gruppen" : "bordet")}, eller tryk R for at dreje 90 grader.";
+        $"Åbn handlinger for {table.Name}. Brug piletasterne til at flytte {(group.IsJoined ? "gruppen" : "bordet")}, eller tryk R for at dreje 90 grader.";
     private static string SeatStyle(SeatView seat) =>
         $"--chair-x:{Number(seat.Position.X)}px;--chair-y:{Number(seat.Position.Y)}px";
     private string SeatClass(SeatView seat) => seat.Guest is null ? "seat-button seat-free" :

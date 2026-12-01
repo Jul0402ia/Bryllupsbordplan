@@ -55,7 +55,33 @@ function offsetsForEdges(moving, fixed, minimum, threshold) {
     return adjustments;
 }
 
-export function prepareTableSnap(room, draggedGroup) {
+// Read the graph from the rendered connection list. Only the side of the edited
+// connection containing the selected table follows the cursor.
+export function connectionToMove(room, movingId, neighborId) {
+    const source = room.querySelector(`[data-table-id="${movingId}"]`);
+    if (!source?.dataset.neighbors.split(" ").includes(neighborId))
+        return null;
+
+    const group = source.closest("[data-table-group]");
+    const byId = new Map([...group.querySelectorAll("[data-table-piece]")]
+        .map(piece => [piece.dataset.tableId, piece]));
+    const pieces = new Set();
+    const next = [source];
+    while (next.length) {
+        const piece = next.pop();
+        if (pieces.has(piece))
+            continue;
+        pieces.add(piece);
+        for (const id of piece.dataset.neighbors.split(" ")) {
+            if ((piece !== source || id !== neighborId) && byId.has(id))
+                next.push(byId.get(id));
+        }
+    }
+    const origin = { x: Number(source.dataset.x), y: Number(source.dataset.y) };
+    return { source, group, pieces, origin, neighborId };
+}
+
+export function prepareTableSnap(room, draggedGroup, connection = null) {
     const bounds = {
         width: Number(room.dataset.width),
         height: Number(room.dataset.height),
@@ -64,29 +90,35 @@ export function prepareTableSnap(room, draggedGroup) {
     };
     const minimum = Number(room.dataset.contact);
     const tables = [...room.querySelectorAll("[data-table-piece]")].map(tableLayout);
-    const moving = tables.filter(table => table.group === draggedGroup && !table.round);
-    const fixed = tables.filter(table => table.group !== draggedGroup && !table.round);
-    const originX = Number(draggedGroup.dataset.x);
-    const originY = Number(draggedGroup.dataset.y);
+    const moving = tables.filter(table => connection ? connection.pieces.has(table.element) : table.group === draggedGroup);
+    const fixed = tables.filter(table => !moving.includes(table));
+    const formerNeighbors = connection ? fixed.filter(table => table.group === draggedGroup) : [];
+    const sources = moving.filter(table => !table.round && (!connection || table.element === connection.source));
+    const candidates = fixed.filter(table => !table.round).map(target => ({
+        target,
+        targetGroup: fixed.filter(table => table.group === target.group)
+    }));
+    const originX = connection?.origin.x ?? Number(draggedGroup.dataset.x);
+    const originY = connection?.origin.y ?? Number(draggedGroup.dataset.y);
 
     return (position, threshold) => {
         let best = null;
         const deltaX = position.x - originX;
         const deltaY = position.y - originY;
 
-        for (const member of moving) {
+        for (const member of sources) {
             const dragged = shift(member, deltaX, deltaY);
-            for (const target of fixed) {
+            for (const { target, targetGroup } of candidates) {
                 for (const [x, y] of offsetsForEdges(dragged, target, minimum, threshold)) {
                     const distance = Math.hypot(x, y);
                     if (distance > threshold || (best && distance >= best.distance))
                         continue;
 
-                    const otherGroup = fixed.filter(table => table.group === target.group);
                     const movedGroup = moving.map(table => shift(table, deltaX + x, deltaY + y));
                     if (movedGroup.some(table => !fitsRoom(table, bounds)
-                        || otherGroup.some(other => crossesSurface(table, other, bounds.edgeTolerance)))
-                        || otherGroup.some(table => !fitsRoom(table, bounds))) {
+                        || targetGroup.some(other => crossesSurface(table, other, bounds.edgeTolerance))
+                        || formerNeighbors.some(other => crossesSurface(table, other, bounds.edgeTolerance)))
+                        || targetGroup.some(table => !fitsRoom(table, bounds))) {
                         continue;
                     }
 

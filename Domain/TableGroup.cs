@@ -44,15 +44,15 @@ public readonly record struct RoomBounds(double Left, double Right, double Top, 
 }
 
 internal sealed record GroupTable(
-    PlanTable Table, IReadOnlyList<Seat> Seats, TableSize? Size, FurnitureLayout Furniture, RoomPoint Position, int Rotation)
+    PlanTable Table, IReadOnlyList<Seat> Seats, TableSize? Size, int SeatSpacingCm, FurnitureLayout Furniture, RoomPoint Position, int Rotation)
 {
     internal RoomBounds Surface => RoomBounds.Around(Position, Furniture.Width / 2, Furniture.Height / 2);
 
-    internal static GroupTable Capture(PlanTable table) => Capture(table, table.Seats, table.Size);
+    internal static GroupTable Capture(PlanTable table) => Capture(table, table.Seats, table.Size, table.SeatSpacingCm);
 
-    internal static GroupTable Capture(PlanTable table, IReadOnlyList<Seat> seats, TableSize? size) =>
-        new(table, seats.OrderBy(seat => seat.Number).ToArray(), size,
-            RoomGeometry.Layout(table.Shape, seats.Count, size, table.Rotation), new(table.X, table.Y), table.Rotation);
+    internal static GroupTable Capture(PlanTable table, IReadOnlyList<Seat> seats, TableSize? size, int seatSpacingCm) =>
+        new(table, seats.OrderBy(seat => seat.Number).ToArray(), size, seatSpacingCm,
+            RoomGeometry.Layout(table.Shape, seats.Count, size, table.Rotation, seatSpacingCm), new(table.X, table.Y), table.Rotation);
 
     internal GroupTable Shift(RoomPoint delta) => this with { Position = Position + delta };
 
@@ -63,7 +63,7 @@ internal sealed record GroupTable(
         {
             Position = pivot + (Position - pivot).TurnRight(),
             Rotation = turn,
-            Furniture = RoomGeometry.Layout(Table.Shape, Seats.Count, Size, turn)
+            Furniture = RoomGeometry.Layout(Table.Shape, Seats.Count, Size, turn, SeatSpacingCm)
         };
     }
 
@@ -71,7 +71,7 @@ internal sealed record GroupTable(
     {
         var offset = Furniture.Chairs[index];
         const double halfChair = RoomGeometry.ChairSize / 2.0;
-        double tangent = Size is null ? halfChair : RoomGeometry.SpacePerGuest / 2.0;
+        double tangent = Size is null ? halfChair : SeatSpacingCm / 2.0;
         bool atEnd = AtEnd(index);
         return RoomBounds.Around(Position + offset, atEnd ? halfChair : tangent, atEnd ? tangent : halfChair);
     }

@@ -1,0 +1,43 @@
+<div class="table-actions" popover="auto" id="@Id" role="group" aria-label="Handlinger for @Table.Name">
+    <strong class="table-actions-title">@Table.Name</strong>
+    <div class="table-actions-row">
+        <button type="button" class="button button-secondary" popovertarget="@Id" popovertargetaction="hide"
+                disabled="@Disabled" @onclick="() => Edit.InvokeAsync(Table)">
+            <Icon Name="edit" Size="16" /> Rediger
+        </button>
+        <button type="button" class="button button-secondary" popovertarget="@Id" popovertargetaction="hide"
+                disabled="@Disabled" @onclick="() => Rotate.InvokeAsync(Table.Id)">
+            <Icon Name="rotate" Size="16" /> Drej 90°
+        </button>
+        <button type="button" class="button button-secondary danger-quiet" popovertarget="@Id" popovertargetaction="hide"
+                disabled="@Disabled" @onclick="() => Delete.InvokeAsync(Table)">
+            <Icon Name="trash" Size="16" /> Slet
+        </button>
+    </div>
+    @foreach (var connection in Connections)
+    {
+        var neighbor = connection.Other(Table.Id);
+        <div class="table-connection-actions" @key="neighbor.Id">
+            <span>Samling med <strong>@neighbor.Name</strong></span>
+            <div class="table-actions-row">
+                <button type="button" class="button button-secondary" popovertarget="@Id" popovertargetaction="hide"
+                        disabled="@Disabled" data-reconnect data-moving-id="@Table.Id" data-neighbor-id="@neighbor.Id"
+                        aria-label="Flyt samling med @neighbor.Name">Flyt samling</button>
+                <button type="button" class="button button-secondary" popovertarget="@Id" popovertargetaction="hide"
+                        disabled="@Disabled" aria-label="Fjern samling med @neighbor.Name"
+                        @onclick="() => Split.InvokeAsync(connection)">Fjern samling</button>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter, EditorRequired] public TableView Table { get; set; } = default!;
+    [Parameter, EditorRequired] public IReadOnlyList<TableConnectionView> Connections { get; set; } = [];
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback<TableView> Edit { get; set; }
+    [Parameter] public EventCallback<Guid> Rotate { get; set; }
+    [Parameter] public EventCallback<TableView> Delete { get; set; }
+    [Parameter] public EventCallback<TableConnectionView> Split { get; set; }
+}

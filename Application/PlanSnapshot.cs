@@ -5,7 +5,7 @@ namespace Bryllupsbordplan.Application;
 public sealed record SeatView(Guid Id, int Number, RoomPoint Position, GuestView? Guest, bool IsActive);
 
 public sealed record TableView(
-    Guid Id, string Name, TableShape Shape, RoomPoint Position, string? Color, TableSize? Size, int Rotation,
+    Guid Id, string Name, TableShape Shape, RoomPoint Position, string? Color, TableSize? Size, int SeatSpacingCm, int Rotation,
     FurnitureLayout Layout, IReadOnlyList<SeatView> Seats)
 {
     public int Capacity => Seats.Count;
@@ -14,7 +14,11 @@ public sealed record TableView(
     public int Available => UsableSeats - Occupied;
 }
 
-public sealed record TableConnectionView(TableView First, TableView Second);
+public sealed record TableConnectionView(TableView First, TableView Second)
+{
+    public bool Touches(Guid id) => First.Id == id || Second.Id == id;
+    public TableView Other(Guid id) => First.Id == id ? Second : First;
+}
 
 public sealed record TableGroupView(
     IReadOnlyList<TableView> Tables, RoomBounds Bounds, IReadOnlyList<TableConnectionView> Connections)
@@ -22,7 +26,6 @@ public sealed record TableGroupView(
     public Guid Id => Tables[0].Id;
     public RoomPoint Position => Tables[0].Position;
     public bool IsJoined => Tables.Count > 1;
-    public string Name => string.Join(" + ", Tables.Select(table => table.Name));
 }
 
 public sealed record GuestView(
@@ -72,7 +75,7 @@ public sealed record PlanSnapshot(
                         seat.Id, seat.Number, part.Furniture.Chairs[index], occupants.GetValueOrDefault(seat.Id),
                         !covered.Contains(seat.Id))).ToArray();
                     return new TableView(table.Id, table.Name, table.Shape, part.Position,
-                        table.Color, part.Size, part.Rotation, part.Furniture, seats);
+                        table.Color, part.Size, part.SeatSpacingCm, part.Rotation, part.Furniture, seats);
                 }).ToArray();
                 var byId = tables.ToDictionary(table => table.Id);
                 var connections = plan.Links.Where(link => byId.ContainsKey(link.FirstTableId))
