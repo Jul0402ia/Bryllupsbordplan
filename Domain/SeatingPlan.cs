@@ -31,6 +31,8 @@ public sealed class SeatingPlan(
 
     public void MoveDecoration(Guid id, RoomPoint position) => FindDecoration(id).MoveTo(position);
 
+    public void ResizeDecoration(Guid id, DecorationSize footprint) => FindDecoration(id).ResizeTo(footprint);
+
     public void RotateDecoration(Guid id) => FindDecoration(id).Rotate();
 
     public void DeleteDecoration(Guid id) => _decorations.Remove(FindDecoration(id));

@@ -4,7 +4,7 @@ internal static class DecorationPlacement
 {
     internal static RoomPoint Find(DecorationKind kind, IEnumerable<RoomBounds> occupied)
     {
-        var size = RoomDecoration.SizeFor(kind);
+        var size = RoomDecoration.DefaultSizeFor(kind);
         var desired = kind switch
         {
             DecorationKind.Door => new RoomPoint(230, size.Height / 2.0 + 5),

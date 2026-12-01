@@ -14,6 +14,10 @@ public partial class Home
         InvokeAsync(() => ApplyAsync(() => Plans.MoveDecorationAsync(id, new RoomPoint(x, y)), ShowNotice));
 
     [JSInvokable]
+    public Task ResizeDecoration(Guid id, int width, int depth) =>
+        InvokeAsync(() => ApplyAsync(() => Plans.ResizeDecorationAsync(id, new DecorationSize(width, depth)), ShowNotice));
+
+    [JSInvokable]
     public Task RotateDecoration(Guid id) => InvokeAsync(() => RotateDecorationAsync(id));
 
     private Task RotateDecorationAsync(Guid id) => ApplyAsync(() => Plans.RotateDecorationAsync(id), ShowNotice);
