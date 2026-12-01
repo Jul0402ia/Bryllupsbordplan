@@ -41,7 +41,8 @@ public sealed record PlanStatistics(int Guests, int Placed, int Tables, int Seat
 }
 
 public sealed record PlanSnapshot(
-    IReadOnlyList<TableView> Tables, IReadOnlyList<GuestView> Guests, IReadOnlyList<TableGroupView> Groups)
+    IReadOnlyList<TableView> Tables, IReadOnlyList<GuestView> Guests, IReadOnlyList<TableGroupView> Groups,
+    RoomFloor Floor = RoomFloor.White)
 {
     public static PlanSnapshot Empty { get; } = new([], [], []);
 
@@ -85,6 +86,6 @@ public sealed record PlanSnapshot(
         var tablesById = groups.SelectMany(group => group.Tables).ToDictionary(table => table.Id);
         var ordered = plan.Tables.OrderBy(table => table.CreatedAt).ThenBy(table => table.Id)
             .Select(table => tablesById[table.Id]).ToArray();
-        return new PlanSnapshot(ordered, guests, groups);
+        return new PlanSnapshot(ordered, guests, groups, plan.Floor);
     }
 }

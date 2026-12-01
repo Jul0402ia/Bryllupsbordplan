@@ -12,6 +12,9 @@ public sealed class PlanService(IPlanStore store)
 {
     public async Task<PlanSnapshot> LoadAsync() => PlanSnapshot.From(await store.ReadAsync());
 
+    public Task<PlanSnapshot> ChangeRoomFloorAsync(RoomFloor floor) =>
+        ChangeAsync(plan => plan.ChangeRoomFloor(floor));
+
     public Task<PlanSnapshot> AddTableAsync(string name, TableShape shape, TableSize size, string? color,
         int seatSpacingCm = RoomGeometry.MinimumSeatSpacingCm) =>
         ChangeAsync(plan => plan.AddTable(name, shape, 0, color, size, seatSpacingCm));

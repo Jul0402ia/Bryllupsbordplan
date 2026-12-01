@@ -116,16 +116,16 @@
 
 .portrait-trigger {
     display: flex; align-items: center; gap: 9px; width: 100%; margin-top: 9px; padding: 6px 9px;
-    background: #f7f8f2; color: var(--ink); border: 1px solid var(--line); border-radius: 9px; text-align: left;
+    background: var(--linen); color: var(--ink); border: 1px solid var(--line); border-radius: 9px; text-align: left;
 }
-.portrait-trigger:hover:not(:disabled) { background: #edf4e9; border-color: #b7c8b7; }
+.portrait-trigger:hover:not(:disabled) { background: #f1e9db; border-color: var(--line-strong); }
 .portrait-trigger strong { flex: 1; font-size: .875rem; }
 .portrait-trigger > .icon { color: var(--green); }
 
 .portrait-picker { margin-block: 12px 0; }
 .portrait-picker-summary {
-    display: flex; align-items: center; gap: 10px; padding: 8px; background: #f4f6ed;
-    border: 1px solid #e1e6db; border-radius: 11px;
+    display: flex; align-items: center; gap: 10px; padding: 8px; background: var(--linen);
+    border: 1px solid var(--line); border-radius: 11px;
 }
 .portrait-current { display: flex; align-items: center; gap: 8px; flex: 1; font-size: .875rem; }
 .portrait-current .avatar { --avatar-size: 34px; }
@@ -133,18 +133,18 @@
 .portrait-glasses input { margin: 0; width: 17px; height: 17px; accent-color: var(--green); }
 .portrait-filters { display: flex; flex-wrap: wrap; gap: 5px; margin-block: 12px 8px; }
 .portrait-filter {
-    padding: 4px 8px; background: #f8f8f2; color: var(--ink); border: 1px solid var(--line);
+    padding: 4px 8px; background: var(--paper); color: var(--ink); border: 1px solid var(--line);
     border-radius: 20px; font-weight: 650; font-size: .875rem;
 }
-.portrait-filter[aria-pressed="true"], .portrait-option[aria-pressed="true"] { background: #e7f2e3; border-color: #6d9d76; }
+.portrait-filter[aria-pressed="true"], .portrait-option[aria-pressed="true"] { background: #e8eddf; border-color: #7b8b68; }
 .portrait-grid {
     display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
     gap: 6px; max-height: min(275px, 44vh); overflow: auto; overscroll-behavior: contain; padding: 4px;
-    scrollbar-gutter: stable; scrollbar-color: #b8c5b5 transparent;
+    scrollbar-gutter: stable; scrollbar-color: #d2c2ac transparent;
 }
 .portrait-option {
     display: grid; place-items: center; padding: 4px; min-height: 48px;
-    background: #f8f8f2; color: var(--ink); border: 1px solid var(--line); border-radius: 9px;
+    background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 9px;
 }
 .portrait-option .avatar { --avatar-size: 38px; }
-.portrait-option:hover, .portrait-filter:hover { border-color: #82a987; }
+.portrait-option:hover, .portrait-filter:hover { border-color: #ad936f; }
