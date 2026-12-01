@@ -204,8 +204,21 @@ ul { padding: 0; margin: 0; list-style: none; }
 }
 .seat-back { position: absolute; inset: 3px; border-radius: 50%; border: 2px solid #f5dfc2; }
 .seat-number { position: relative; line-height: 1; font-weight: 800; font-size: 16px; }
-.seat-occupied { background: var(--avatar-bg, #dae7d3); border-color: #739067; cursor: grab; }
-.seat-occupied .avatar { width: 33px; height: 33px; }
+.seat-occupied { background: #dae7d3; border-color: #739067; cursor: grab; }
+.seat-occupied .avatar { --avatar-size: 33px; }
+.seat-occupied::before {
+    content: ""; position: absolute; left: 50%; top: 50%; pointer-events: none;
+    width: var(--name-line-length, 0); height: 1.5px; background: #708c72;
+    transform-origin: left center; transform: rotate(var(--name-line-angle, 0rad)) translateX(19px);
+}
+.seated-guest-name {
+    position: absolute; z-index: 1; left: 50%; top: calc(100% + 5px); translate: -50% 0; pointer-events: none;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    width: max-content; max-width: 158px; padding: 2px 6px; overflow: hidden; overflow-wrap: anywhere;
+    border: 1px solid #8da78f; border-radius: 6px; color: #233d2d; background: #fffefa;
+    font-size: 15px; font-weight: 750; line-height: 1.15;
+    box-shadow: 0 1px 2px #50372426;
+}
 .seat-number-badge {
     position: absolute; right: -3px; bottom: -3px; min-width: 17px; height: 17px; padding: 0 3px;
     border-radius: 10px; background: #fffef9; border: 1px solid #75866a; color: #3c573b;
@@ -265,19 +278,6 @@ input::placeholder { color: #73796e; opacity: 1; }
 .guest-info > span { color: var(--muted); font-size: .8125rem; }
 .row-actions { display: flex; align-items: center; flex: 0 0 auto; gap: 1px; }
 .unplace-button { width: 100%; margin-top: 7px; }
-.avatar {
-    display: inline-block; position: relative; flex: 0 0 auto; width: 32px; height: 32px;
-    overflow: hidden; border-radius: 9px; background: var(--avatar-bg); color: var(--avatar-ink);
-}
-.tone-0 { --avatar-bg: #d5e8cc; --avatar-ink: #507b49; }
-.tone-1 { --avatar-bg: #efdae7; --avatar-ink: #9c5980; }
-.tone-2 { --avatar-bg: #f5e2ac; --avatar-ink: #946c36; }
-.tone-3 { --avatar-bg: #dbe3f8; --avatar-ink: #586c9a; }
-.tone-4 { --avatar-bg: #e3d8f6; --avatar-ink: #76609b; }
-.tone-5 { --avatar-bg: #f4d8c8; --avatar-ink: #9b553e; }
-.avatar-head, .avatar-body { position: absolute; left: 50%; transform: translateX(-50%); background: currentColor; }
-.avatar-head { top: 6px; width: 10px; height: 10px; border-radius: 50%; }
-.avatar-body { top: 17px; width: 17px; height: 12px; border-radius: 8px 8px 5px 5px; }
 .drag-ghost {
     position: fixed; top: 0; left: 0; z-index: 100; display: flex; max-width: 280px; gap: 7px; align-items: center;
     pointer-events: none; padding: 4px 11px 4px 4px; color: #263d2d; background: #fffefb;

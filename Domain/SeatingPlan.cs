@@ -64,9 +64,11 @@ public sealed class SeatingPlan(IEnumerable<PlanTable> tables, IEnumerable<Guest
         _tables.Remove(table);
     }
 
-    public void AddGuest(string rawName) => _guests.Add(new Guest(UniqueGuestName(rawName)));
+    public void AddGuest(string rawName, GuestAppearance appearance = default) =>
+        _guests.Add(new Guest(UniqueGuestName(rawName), appearance));
 
-    public void RenameGuest(Guid id, string rawName) => FindGuest(id).Rename(UniqueGuestName(rawName, id));
+    public void EditGuest(Guid id, string rawName, GuestAppearance appearance) =>
+        FindGuest(id).Edit(UniqueGuestName(rawName, id), appearance);
 
     public void DeleteGuest(Guid id) => _guests.Remove(FindGuest(id));
 

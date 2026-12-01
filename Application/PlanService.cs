@@ -24,11 +24,11 @@ public sealed class PlanService(IPlanStore store)
     public Task<PlanSnapshot> DeleteTableAsync(Guid tableId) =>
         ChangeAsync(plan => plan.DeleteTable(tableId));
 
-    public Task<PlanSnapshot> AddGuestAsync(string name) =>
-        ChangeAsync(plan => plan.AddGuest(name));
+    public Task<PlanSnapshot> AddGuestAsync(string name, GuestAppearance appearance = default) =>
+        ChangeAsync(plan => plan.AddGuest(name, appearance));
 
-    public Task<PlanSnapshot> RenameGuestAsync(Guid guestId, string name) =>
-        ChangeAsync(plan => plan.RenameGuest(guestId, name));
+    public Task<PlanSnapshot> EditGuestAsync(Guid guestId, string name, GuestAppearance appearance) =>
+        ChangeAsync(plan => plan.EditGuest(guestId, name, appearance));
 
     public Task<PlanSnapshot> DeleteGuestAsync(Guid guestId) =>
         ChangeAsync(plan => plan.DeleteGuest(guestId));

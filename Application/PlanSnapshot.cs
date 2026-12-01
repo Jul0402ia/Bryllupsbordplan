@@ -13,7 +13,8 @@ public sealed record TableView(
     public int Available => Capacity - Occupied;
 }
 
-public sealed record GuestView(Guid Id, string Name, Guid? SeatId, string? TableName, int? SeatNumber)
+public sealed record GuestView(
+    Guid Id, string Name, Guid? SeatId, string? TableName, int? SeatNumber, GuestAppearance Appearance)
 {
     public bool IsPlaced => SeatId.HasValue;
 }
@@ -39,8 +40,8 @@ public sealed record PlanSnapshot(IReadOnlyList<TableView> Tables, IReadOnlyList
         var guests = plan.Guests.Select(guest =>
         {
             if (guest.SeatId is Guid seatId && seatLocations.TryGetValue(seatId, out var seat))
-                return new GuestView(guest.Id, guest.Name, seatId, seat.Name, seat.Number);
-            return new GuestView(guest.Id, guest.Name, null, null, null);
+                return new GuestView(guest.Id, guest.Name, seatId, seat.Name, seat.Number, guest.Appearance);
+            return new GuestView(guest.Id, guest.Name, null, null, null, guest.Appearance);
         }).OrderBy(guest => guest.Name, StringComparer.Create(
             System.Globalization.CultureInfo.GetCultureInfo("da-DK"), ignoreCase: true)).ToArray();
         var occupants = guests.Where(guest => guest.SeatId.HasValue)

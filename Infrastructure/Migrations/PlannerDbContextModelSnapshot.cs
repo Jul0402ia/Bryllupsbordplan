@@ -30,8 +30,14 @@ namespace Bryllupsbordplan.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("Portrait")
+                        .HasColumnType("INTEGER");
+
                     b.Property<Guid?>("SeatId")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("WearsGlasses")
+                        .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 

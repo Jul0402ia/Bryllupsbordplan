@@ -46,8 +46,9 @@
                                 style="@SeatStyle(seat)" @onclick="() => PickSeat.InvokeAsync(seat)">
                             @if (seat.Guest is { } guest)
                             {
-                                <Avatar GuestId="@guest.Id" />
+                                <Avatar Appearance="guest.Appearance" />
                                 <span class="seat-number-badge">@seat.Number</span>
+                                <span class="seated-guest-name" data-seat-name aria-hidden="true">@guest.Name</span>
                             }
                             else
                             {
