@@ -12,7 +12,9 @@ Dansk bordplanlægger med et lokale set oppefra, fire bordformer og nummererede 
 dotnet run --urls http://localhost:5000
 ```
 
-SQLite-filen `AppData/bordplan.db` oprettes automatisk første gang. Når du åbner appen igen, læser den den samme fil. Ved første byg hentes projektets pakker via NuGet.
+Appen gemmer bordplanerne i SQLite under `AppData`. Den eksisterende `bordplan.db` åbnes som **Min bordplan** første gang. Nye planer får hver deres database, og `bordplaner.db` gemmer planernes navne og det seneste valg. Ved første byg hentes projektets pakker via NuGet.
+
+Vælg bordplan øverst på siden. Her kan du også oprette, omdøbe, kopiere eller slette en plan. En kopi har sine egne gæster, borde og øvrige indhold. Der skal altid være mindst én bordplan.
 
 ## Afprøv funktionerne
 

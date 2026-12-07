@@ -10,14 +10,12 @@ builder.WebHost.UseStaticWebAssets();
 var directory = builder.Configuration["Planner:DataDirectory"]
     ?? Path.Combine(builder.Environment.ContentRootPath, "AppData");
 Directory.CreateDirectory(directory);
-var database = new SqliteConnectionStringBuilder
-{
-    DataSource = Path.Combine(directory, "bordplan.db"),
-    ForeignKeys = true,
-    DefaultTimeout = 10
-};
-
-builder.Services.AddDbContextFactory<PlannerDbContext>(options => options.UseSqlite(database.ToString()));
+// Keep the default context available for EF migration tooling.
+builder.Services.AddDbContextFactory<PlannerDbContext>(options => options.UseSqlite(
+    SqlitePlanCatalog.ConnectionString(Path.Combine(directory, "bordplan.db"), SqliteOpenMode.ReadWriteCreate)));
+builder.Services.AddSingleton(services => new SqlitePlanCatalog(directory,
+    services.GetRequiredService<ILogger<SqlitePlanCatalog>>()));
+builder.Services.AddSingleton<IPlanCatalog>(services => services.GetRequiredService<SqlitePlanCatalog>());
 builder.Services.AddScoped<IPlanStore, SqlitePlanStore>();
 builder.Services.AddScoped<PlanService>();
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
@@ -29,11 +27,6 @@ app.UseAntiforgery();
 app.MapStaticAssets();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 
-await using (var scope = app.Services.CreateAsyncScope())
-{
-    var factory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<PlannerDbContext>>();
-    await using var context = await factory.CreateDbContextAsync();
-    await context.Database.MigrateAsync();
-}
+await app.Services.GetRequiredService<SqlitePlanCatalog>().InitializeAsync();
 
 await app.RunAsync();

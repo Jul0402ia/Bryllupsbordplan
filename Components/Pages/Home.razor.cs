@@ -9,7 +9,7 @@ namespace Bryllupsbordplan.Components.Pages;
 
 public partial class Home : IAsyncDisposable
 {
-    private enum DialogKind { None, AddTable, EditTable, DeleteTable, JoinTables, AddDecoration, EditDecorationSize, AddGuest, EditGuest, DeleteGuest, AddNeed, EditNeed, DeleteNeed, JoinConflictResult }
+    private enum DialogKind { None, AddTable, EditTable, DeleteTable, JoinTables, AddDecoration, EditDecorationSize, AddGuest, EditGuest, DeleteGuest, AddNeed, EditNeed, DeleteNeed, JoinConflictResult, AddPlan, RenamePlan, CopyPlan, DeletePlan }
 
     [Inject] private PlanService Plans { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
@@ -112,6 +112,10 @@ public partial class Home : IAsyncDisposable
         DialogKind.DeleteNeed => "Slet særligt behov?",
         DialogKind.JoinConflictResult => "Gæster flyttet på grund af konflikter",
         DialogKind.DeleteGuest => "Slet gæsten?",
+        DialogKind.AddPlan => "Opret bordplan",
+        DialogKind.RenamePlan => "Omdøb bordplan",
+        DialogKind.CopyPlan => "Kopiér bordplan",
+        DialogKind.DeletePlan => "Slet bordplan?",
         _ => ""
     };
 
@@ -135,7 +139,7 @@ public partial class Home : IAsyncDisposable
         _loadFailed = false;
         try
         {
-            _plan = await Plans.LoadAsync();
+            await OpenPlanAsync();
         }
         catch (Exception exception)
         {

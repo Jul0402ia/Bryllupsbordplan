@@ -4,13 +4,21 @@ namespace Bryllupsbordplan.Application;
 
 public interface IPlanStore
 {
-    Task<SeatingPlan> ReadAsync();
-    Task<SeatingPlan> UpdateAsync(Action<SeatingPlan> change);
+    Task<SeatingPlan> ReadAsync(Guid planId);
+    Task<SeatingPlan> UpdateAsync(Guid planId, Action<SeatingPlan> change);
 }
 
 public sealed class PlanService(IPlanStore store)
 {
-    public async Task<PlanSnapshot> LoadAsync() => PlanSnapshot.From(await store.ReadAsync());
+    private Guid? _selectedPlan;
+    private Guid SelectedPlan => _selectedPlan ?? throw new InvalidOperationException("Vælg en bordplan først.");
+
+    public async Task<PlanSnapshot> OpenAsync(Guid planId)
+    {
+        var snapshot = PlanSnapshot.From(await store.ReadAsync(planId));
+        _selectedPlan = planId;
+        return snapshot;
+    }
 
     public Task<PlanSnapshot> AddDecorationAsync(DecorationKind kind) =>
         ChangeAsync(plan => plan.AddDecoration(kind));
@@ -48,7 +56,7 @@ public sealed class PlanService(IPlanStore store)
 
     public async Task<IReadOnlyList<AffectedGuest>> PreviewJoinAsync(TableJoin request)
     {
-        var plan = await store.ReadAsync();
+        var plan = await store.ReadAsync(SelectedPlan);
         return plan.PreviewJoin(request).Select(guest => new AffectedGuest(guest.Id, guest.Name)).ToArray();
     }
 
@@ -95,7 +103,7 @@ public sealed class PlanService(IPlanStore store)
         });
 
     private async Task<PlanSnapshot> ChangeAsync(Action<SeatingPlan> change) =>
-        PlanSnapshot.From(await store.UpdateAsync(change));
+        PlanSnapshot.From(await store.UpdateAsync(SelectedPlan, change));
 }
 
 public sealed record AffectedGuest(Guid Id, string Name);

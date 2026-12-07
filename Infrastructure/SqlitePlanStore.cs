@@ -5,11 +5,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Bryllupsbordplan.Infrastructure;
 
-public sealed class SqlitePlanStore(IDbContextFactory<PlannerDbContext> contextFactory) : IPlanStore
+public sealed class SqlitePlanStore(SqlitePlanCatalog catalog) : IPlanStore
 {
-    public async Task<SeatingPlan> ReadAsync()
+    public Task<SeatingPlan> ReadAsync(Guid planId) => catalog.UsePlanAsync(planId, ReadPlanAsync);
+
+    private static async Task<SeatingPlan> ReadPlanAsync(PlannerDbContext db)
     {
-        await using var db = await contextFactory.CreateDbContextAsync();
         await db.Database.OpenConnectionAsync();
         var connection = (SqliteConnection)db.Database.GetDbConnection();
 
@@ -28,9 +29,11 @@ public sealed class SqlitePlanStore(IDbContextFactory<PlannerDbContext> contextF
         return new SeatingPlan(tables, guests, links, room, decorations, needs, assignments, conflicts);
     }
 
-    public async Task<SeatingPlan> UpdateAsync(Action<SeatingPlan> change)
+    public Task<SeatingPlan> UpdateAsync(Guid planId, Action<SeatingPlan> change) =>
+        catalog.UsePlanAsync(planId, db => UpdatePlanAsync(db, change));
+
+    private static async Task<SeatingPlan> UpdatePlanAsync(PlannerDbContext db, Action<SeatingPlan> change)
     {
-        await using var db = await contextFactory.CreateDbContextAsync();
         // SQLite reserves the writer lock before domain rules read the current assignments.
         await using var transaction = await db.Database.BeginTransactionAsync();
         var tables = await db.Tables.Include(table => table.Seats).ToArrayAsync();

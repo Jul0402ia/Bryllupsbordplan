@@ -8,6 +8,9 @@ public sealed class PlanRuleException(string message) : Exception(message);
 
 internal static partial class PlanNames
 {
+    internal static string SavedPlan(string input) =>
+        Clean(input, 100, "Skriv et navn på 1–100 tegn til bordplanen.");
+
     internal static string Table(string input) =>
         Clean(input, 50, "Skriv et bordnavn på 1–50 tegn.");
 
