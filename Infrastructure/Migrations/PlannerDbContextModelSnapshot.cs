@@ -112,8 +112,18 @@ namespace Bryllupsbordplan.Infrastructure.Migrations
                     b.Property<int>("Id")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("DepthCm")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(800);
+
                     b.Property<int>("Floor")
                         .HasColumnType("INTEGER");
+
+                    b.Property<int>("WidthCm")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(1280);
 
                     b.HasKey("Id");
 
@@ -126,7 +136,9 @@ namespace Bryllupsbordplan.Infrastructure.Migrations
                         new
                         {
                             Id = 1,
-                            Floor = 0
+                            DepthCm = 800,
+                            Floor = 0,
+                            WidthCm = 1280
                         });
                 });
 

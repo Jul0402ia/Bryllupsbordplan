@@ -18,11 +18,11 @@ export function openDialog(dialog) {
 export function initialize(workspace, server) {
     const viewport = workspace.querySelector("[data-room-viewport]");
     const room = workspace.querySelector("[data-room-space]");
-    const roomWidth = Number(room.dataset.width);
-    const roomHeight = Number(room.dataset.height);
+    const roomWidth = () => Number(room.dataset.width);
+    const roomHeight = () => Number(room.dataset.height);
     const minimumDecorationSide = Number(room.dataset.minDecorationSide);
     const snapStatus = workspace.querySelector("[data-snap-status]");
-    const stopObservingSeatNames = observeSeatNames(room, roomWidth, roomHeight);
+    const stopObservingSeatNames = observeSeatNames(room);
     const listeners = new AbortController();
     const options = { signal: listeners.signal };
     const adjustment = workspace.querySelector("[data-connection-adjustment]");
@@ -34,12 +34,12 @@ export function initialize(workspace, server) {
     let suppressClick = false;
     let clickTimer;
 
-    const stopRoomZoom = setupRoomZoom(workspace, viewport, roomWidth, roomHeight, options);
+    const stopRoomZoom = setupRoomZoom(workspace, viewport, room, options);
 
     function fitPosition(item, x, y) {
         return {
-            x: Math.max(-Number(item.dataset.left), Math.min(roomWidth - Number(item.dataset.right), x)),
-            y: Math.max(-Number(item.dataset.top), Math.min(roomHeight - Number(item.dataset.bottom), y))
+            x: Math.max(-Number(item.dataset.left), Math.min(roomWidth() - Number(item.dataset.right), x)),
+            y: Math.max(-Number(item.dataset.top), Math.min(roomHeight() - Number(item.dataset.bottom), y))
         };
     }
 
@@ -152,7 +152,7 @@ export function initialize(workspace, server) {
             highlight(getDropTarget(event));
         } else {
             const view = viewport.getBoundingClientRect();
-            const scale = view.width / roomWidth;
+            const scale = view.width / roomWidth();
             const dx = (x - (view.left - drag.viewLeft)) / scale;
             const dy = (y - (view.top - drag.viewTop)) / scale;
             if (drag.resize) {
@@ -178,7 +178,7 @@ export function initialize(workspace, server) {
         const { FirstStep, Positions } = interaction.chairPath;
         const origin = Positions[-FirstStep];
         const view = viewport.getBoundingClientRect();
-        const scale = view.width / roomWidth;
+        const scale = view.width / roomWidth();
         const x = origin.X + (dx - (view.left - interaction.viewLeft)) / scale;
         const y = origin.Y + (dy - (view.top - interaction.viewTop)) / scale;
         let best = -FirstStep;
@@ -330,7 +330,7 @@ export function initialize(workspace, server) {
     }
 
     function decorationSizeChanges(decoration) {
-        return prepareDecorationResize(decoration, roomWidth, roomHeight, minimumDecorationSide);
+        return prepareDecorationResize(decoration, roomWidth(), roomHeight(), minimumDecorationSide);
     }
 
     async function resizeDecoration(item, size) {
@@ -475,8 +475,8 @@ export function initialize(workspace, server) {
         event.preventDefault();
         const previous = preview.position;
         preview.position = {
-            x: Math.max(0, Math.min(roomWidth, previous.x + movement[0])),
-            y: Math.max(0, Math.min(roomHeight, previous.y + movement[1]))
+            x: Math.max(0, Math.min(roomWidth(), previous.x + movement[0])),
+            y: Math.max(0, Math.min(roomHeight(), previous.y + movement[1]))
         };
         const snap = prepareTableSnap(room, editing.group, editing)(preview.position, 24);
         updateSnap(preview, snap);

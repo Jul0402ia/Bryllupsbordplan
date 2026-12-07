@@ -54,4 +54,4 @@ Pointer-events driver træk og slip. Et regulært udtryk samler gentagne mellemr
 
 **Should have** omfatter skift af form på eksisterende borde, gæstesøgning, færdigstatus og nulstilling. **Could have** omfatter sletning ved at trække en gæst til en skraldespand og bytning af to gæsters pladser.
 
-Lokalet svarer til 12,8 × 8,0 meter. Appen understøtter op til 20 stole pr. bord. Borde, der står frit, kan overlappe.
+Standardlokalet måler 12,8 × 8 meter. Under **Rummets mål** kan du ændre bredden og længden for den valgte bordplan. Appen understøtter op til 20 stole pr. bord. Borde, der står frit, kan overlappe.

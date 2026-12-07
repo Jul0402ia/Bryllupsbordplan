@@ -150,7 +150,7 @@ function layoutNames(room, roomWidth, roomHeight) {
         positionName(entry, obstacles, roomWidth, roomHeight);
 }
 
-export function observeSeatNames(room, roomWidth, roomHeight) {
+export function observeSeatNames(room) {
     let frame = null;
     let active = true;
 
@@ -159,7 +159,7 @@ export function observeSeatNames(room, roomWidth, roomHeight) {
             return;
         frame = requestAnimationFrame(() => {
             frame = null;
-            layoutNames(room, roomWidth, roomHeight);
+            layoutNames(room, Number(room.dataset.width), Number(room.dataset.height));
         });
     }
 

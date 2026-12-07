@@ -12,7 +12,7 @@ public sealed partial class SeatingPlan
         if (index < 0)
             throw new PlanRuleException("Stolen findes ikke længere.");
 
-        var path = RoomGeometry.GetChairPath(part.Furniture, part.Position, part.Rotation, index);
+        var path = RoomGeometry.GetChairPath(part.Furniture, part.Position, part.Rotation, index, RoomSize);
         int allowed = Math.Clamp(steps, path.FirstStep, path.FirstStep + path.Positions.Count - 1);
         if (allowed != 0)
             part.Seats[index].SetEdgeAngle(RoomGeometry.ChairAngleAt(angles[index], allowed));

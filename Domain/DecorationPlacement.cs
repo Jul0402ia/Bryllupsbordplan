@@ -2,15 +2,15 @@ namespace Bryllupsbordplan.Domain;
 
 internal static class DecorationPlacement
 {
-    internal static RoomPoint Find(DecorationKind kind, IEnumerable<RoomBounds> occupied)
+    internal static RoomPoint Find(DecorationKind kind, IEnumerable<RoomBounds> occupied, RoomSize room)
     {
         var size = RoomDecoration.DefaultSizeFor(kind);
         var desired = kind switch
         {
-            DecorationKind.Buffet => new RoomPoint(1050, 265),
-            DecorationKind.Stage => new RoomPoint(RoomGeometry.Width / 2.0, 112),
-            DecorationKind.Centerpiece => new RoomPoint(954, 126),
-            DecorationKind.FlowerArch => new RoomPoint(RoomGeometry.Width / 2.0, 665),
+            DecorationKind.Buffet => new RoomPoint(room.Width - 230, 265),
+            DecorationKind.Stage => new RoomPoint(room.Width / 2.0, 112),
+            DecorationKind.Centerpiece => new RoomPoint(room.Width - 326, 126),
+            DecorationKind.FlowerArch => new RoomPoint(room.Width / 2.0, room.Depth - 135),
             _ => new RoomPoint(92, 250)
         };
 
@@ -19,11 +19,11 @@ internal static class DecorationPlacement
         double halfHeight = size.Height / 2.0;
         // A rectangle can change from blocked to clear only at an obstacle edge.
         var columns = obstacles.SelectMany(bounds => new[] { bounds.Left - halfWidth, bounds.Right + halfWidth })
-            .Append(desired.X).Append(halfWidth).Append(RoomGeometry.Width - halfWidth)
-            .Where(x => x >= halfWidth && x <= RoomGeometry.Width - halfWidth).Distinct();
+            .Append(desired.X).Append(halfWidth).Append(room.Width - halfWidth)
+            .Where(x => x >= halfWidth && x <= room.Width - halfWidth).Distinct();
         var rows = obstacles.SelectMany(bounds => new[] { bounds.Top - halfHeight, bounds.Bottom + halfHeight })
-            .Append(desired.Y).Append(halfHeight).Append(RoomGeometry.Height - halfHeight)
-            .Where(y => y >= halfHeight && y <= RoomGeometry.Height - halfHeight).Distinct();
+            .Append(desired.Y).Append(halfHeight).Append(room.Depth - halfHeight)
+            .Where(y => y >= halfHeight && y <= room.Depth - halfHeight).Distinct();
         var candidates = from x in columns
                          from y in rows
                          select new RoomPoint(x, y);
