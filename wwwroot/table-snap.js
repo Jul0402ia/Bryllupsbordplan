@@ -9,7 +9,7 @@ function tableLayout(element) {
         halfHeight: Number(element.dataset.height) / 2,
         horizontalClearance: Number(element.dataset.halfWidth),
         verticalClearance: Number(element.dataset.halfHeight),
-        round: element.classList.contains("shape-round")
+        straightEdges: element.dataset.straightEdges === "true"
     };
 }
 
@@ -93,8 +93,8 @@ export function prepareTableSnap(room, draggedGroup, connection = null) {
     const moving = tables.filter(table => connection ? connection.pieces.has(table.element) : table.group === draggedGroup);
     const fixed = tables.filter(table => !moving.includes(table));
     const formerNeighbors = connection ? fixed.filter(table => table.group === draggedGroup) : [];
-    const sources = moving.filter(table => !table.round && (!connection || table.element === connection.source));
-    const candidates = fixed.filter(table => !table.round).map(target => ({
+    const sources = moving.filter(table => table.straightEdges && (!connection || table.element === connection.source));
+    const candidates = fixed.filter(table => table.straightEdges).map(target => ({
         target,
         targetGroup: fixed.filter(table => table.group === target.group)
     }));

@@ -4,7 +4,8 @@ public enum TableShape
 {
     Round = 1,
     Square,
-    Rectangle
+    Rectangle,
+    Oval
 }
 
 public readonly record struct RoomPoint(double X, double Y)
@@ -28,6 +29,11 @@ public static class RoomGeometry
     public const int ChairSize = 38;
     public const int MinimumSeatSpacingCm = 80;
     private const int ChairOffset = 31;
+    private const int EllipseSegments = 720;
+    private const double EllipseStep = Math.Tau / EllipseSegments;
+
+    internal static bool HasStraightEdges(TableShape shape) => shape is TableShape.Square or TableShape.Rectangle;
+    internal static bool HasTwoDimensions(TableShape shape) => shape is TableShape.Rectangle or TableShape.Oval;
     private const int ChairClearance = ChairSize / 2 + 4;
 
     public static RoomPoint StartingPosition(int tableCount) =>
@@ -51,6 +57,9 @@ public static class RoomGeometry
 
     public static FurnitureLayout Create(TableShape shape, int capacity)
     {
+        if (shape == TableShape.Oval)
+            throw new PlanRuleException("Angiv længde og bredde for det ovale bord.");
+
         const int clearance = ChairClearance;
         const int offset = ChairOffset;
 
@@ -104,12 +113,27 @@ public static class RoomGeometry
         if (seatSpacingCm < MinimumSeatSpacingCm)
             throw new PlanRuleException($"Angiv mindst {MinimumSeatSpacingCm} cm bordkant pr. gæst.");
 
-        int places = shape == TableShape.Round
-            ? (int)(Math.PI * size.LengthCm / seatSpacingCm)
-            : 2 * (size.LengthCm / seatSpacingCm + size.WidthCm / seatSpacingCm);
+        int places = shape switch
+        {
+            TableShape.Round => (int)(Math.PI * size.LengthCm / seatSpacingCm),
+            TableShape.Oval => (int)(EllipseArcLengths(size.LengthCm / 2.0, size.WidthCm / 2.0)[^1] / seatSpacingCm),
+            _ => 2 * (size.LengthCm / seatSpacingCm + size.WidthCm / seatSpacingCm)
+        };
         if (places == 0)
             throw new PlanRuleException($"Bordet skal have plads til mindst én stol med ca. {seatSpacingCm} cm bordkant.");
         return Math.Min(places, SeatingPlan.MaxSeatsPerTable);
+    }
+
+    internal static int MeasuredSeatCount(TableShape shape, TableSize size, int seatSpacingCm, int requested)
+    {
+        int maximum = SeatCapacity(shape, size, seatSpacingCm);
+        if (shape != TableShape.Oval)
+            return maximum;
+        if (requested < 1 || requested > maximum)
+            throw new PlanRuleException(maximum == 1
+                ? "Det ovale bord har plads til én stol. Angiv 1 som stoleantal, eller gør bordet større."
+                : $"Vælg mellem 1 og {maximum} stole til det ovale bord, eller gør bordet større.");
+        return requested;
     }
 
     internal static FurnitureLayout Layout(
@@ -134,7 +158,7 @@ public static class RoomGeometry
     {
         if (size.LengthCm <= 0 || size.WidthCm <= 0 || size.LengthCm > Width || size.WidthCm > Width)
             throw new PlanRuleException("Angiv bordets mål i hele centimeter, så det kan være i lokalet.");
-        if (shape != TableShape.Rectangle && size.LengthCm != size.WidthCm)
+        if (!HasTwoDimensions(shape) && size.LengthCm != size.WidthCm)
             throw new PlanRuleException("Angiv ét mål for et rundt eller firkantet bord.");
     }
 
@@ -142,6 +166,8 @@ public static class RoomGeometry
     {
         double width = size.LengthCm;
         double height = size.WidthCm;
+        if (shape == TableShape.Oval)
+            return OvalLayout(width, height, seats);
         if (shape == TableShape.Round)
         {
             double orbit = width / 2 + ChairOffset;
@@ -180,5 +206,53 @@ public static class RoomGeometry
         double halfWidth = Math.Max(width / 2, positions.Max(point => Math.Abs(point.X)) + ChairClearance);
         double halfHeight = Math.Max(height / 2, positions.Max(point => Math.Abs(point.Y)) + ChairClearance);
         return new(width, height, halfWidth, halfHeight, positions);
+    }
+
+    private static double[] EllipseArcLengths(double a, double b)
+    {
+        var lengths = new double[EllipseSegments + 1];
+        for (int i = 1; i < lengths.Length; i++)
+        {
+            double angle = (i - .5) * EllipseStep;
+            double dx = a * Math.Cos(angle);
+            double dy = b * Math.Sin(angle);
+            lengths[i] = lengths[i - 1] + Math.Sqrt(dx * dx + dy * dy) * EllipseStep;
+        }
+        return lengths;
+    }
+
+    private static FurnitureLayout OvalLayout(double width, double height, int seats)
+    {
+        double a = width / 2;
+        double b = height / 2;
+        double[] lengths = EllipseArcLengths(a, b);
+        var chairs = new RoomPoint[seats];
+        for (int index = 0; index < seats; index++)
+        {
+            // Space chairs by distance along the edge, then offset them along its outward normal.
+            double distance = lengths[^1] * index / seats;
+            int segment = Array.BinarySearch(lengths, distance);
+            double angle;
+            if (segment >= 0)
+                angle = segment * EllipseStep;
+            else
+            {
+                int end = ~segment;
+                double fraction = (distance - lengths[end - 1]) / (lengths[end] - lengths[end - 1]);
+                angle = (end - 1 + fraction) * EllipseStep;
+            }
+
+            double x = Math.Sin(angle);
+            double y = -Math.Cos(angle);
+            double normalX = x / a;
+            double normalY = y / b;
+            double normalLength = Math.Sqrt(normalX * normalX + normalY * normalY);
+            chairs[index] = new(a * x + ChairOffset * normalX / normalLength,
+                b * y + ChairOffset * normalY / normalLength);
+        }
+
+        double halfWidth = Math.Max(a, chairs.Max(point => Math.Abs(point.X)) + ChairClearance);
+        double halfHeight = Math.Max(b, chairs.Max(point => Math.Abs(point.Y)) + ChairClearance);
+        return new(width, height, halfWidth, halfHeight, chairs);
     }
 }

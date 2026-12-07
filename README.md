@@ -1,6 +1,6 @@
 # Bryllupsbordplan
 
-Dansk bordplanlægger med et lokale set oppefra, tre bordformer og nummererede stole. Første leverance dækker de 24 Must-have-historier i kravspecifikationen. Den sidste del af Definition of Done er din egen afprøvning.
+Dansk bordplanlægger med et lokale set oppefra, fire bordformer og nummererede stole. Første leverance dækker de 24 Must-have-historier i kravspecifikationen. Den sidste del af Definition of Done er din egen afprøvning.
 
 ## Start på din computer
 
@@ -16,7 +16,7 @@ SQLite-filen `AppData/bordplan.db` oprettes automatisk første gang. Når du åb
 
 ## Afprøv funktionerne
 
-1. **Opret borde.** Brug **Tilføj bord**, vælg en form, og indtast målene i centimeter. Et rektangulært bord på 320 × 80 cm giver ti stole ved standarden på 80 cm bordkant pr. gæst. Du kan vælge mere plads pr. gæst for det enkelte bord. Vælg en af de otte farver under **Bordfarve**, og åbn bordet igen for at skifte farve.
+1. **Opret borde.** Brug **Tilføj bord**, vælg en form, og indtast målene i centimeter. Et rektangulært bord på 320 × 80 cm giver ti stole ved standarden på 80 cm bordkant pr. gæst. Du kan vælge mere plads pr. gæst for det enkelte bord. Vælg en af de otte farver under **Bordfarve**, og åbn bordet igen for at skifte farve. Ved et ovalt bord vælger du også stoleantallet. Målene og bordkanten pr. gæst bestemmer det maksimale antal.
 2. **Tilføj gæster.** Åbn **Tilføj gæst**, og skriv for eksempel Anna Jensen. Åbn **Vælg emoji** for at prøve et portræt med briller. Brug **Bryllup** til at finde blandt andet brud med slør, forlover og blomsterpige. Opret gæsten med **Tilføj gæst** nederst i dialogen. Prøv også at tilføje ` anna  JENSEN `. Listen skal stadig indeholde én Anna Jensen.
 3. **Prøv træk og slip.** Træk Anna fra **Ikke placeret** til en bestemt stol, og se hendes navn ved emojien. Prøv at slippe Peter på Annas stol, på gulvet og på selve bordet. Flyt derefter Anna til en ledig stol ved samme bord og videre til et andet bord. Træk hende tilbage til **Ikke placeret** for at frigive stolen.
 4. **Flyt et bord.** Placér Peter ved et bord, og træk bordet hen til kanten af lokalet. Stolene og Peter følger med. Tjek, at et andet bord bliver stående, og at Peters stol har samme nummer.

@@ -52,7 +52,8 @@
                             var connections = group.Connections.Where(connection => connection.Touches(table.Id)).ToArray();
                             var actionsId = $"table-actions-{table.Id:N}";
                             <div @key="table.Id" class="table-piece shape-@table.Shape.ToString().ToLowerInvariant()"
-                                 data-table-piece data-table-id="@table.Id" data-table-name="@table.Name"
+                                 data-table-piece data-straight-edges="@(RoomGeometry.HasStraightEdges(table.Shape) ? "true" : "false")"
+                                 data-table-id="@table.Id" data-table-name="@table.Name"
                                  data-neighbors="@string.Join(" ", connections.Select(connection => connection.Other(table.Id).Id))"
                                  data-x="@Number(table.Position.X)" data-y="@Number(table.Position.Y)"
                                  data-half-width="@Number(table.Layout.HalfWidth)" data-half-height="@Number(table.Layout.HalfHeight)"
