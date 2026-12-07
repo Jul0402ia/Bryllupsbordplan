@@ -12,6 +12,7 @@ public sealed class PlannerDbContext(DbContextOptions<PlannerDbContext> options)
     public DbSet<PlanRoom> RoomSettings => Set<PlanRoom>();
     public DbSet<RoomDecoration> Decorations => Set<RoomDecoration>();
 
+    public DbSet<GuestConflict> GuestConflicts => Set<GuestConflict>();
     public DbSet<GuestNeed> GuestNeeds => Set<GuestNeed>();
     public DbSet<GuestNeedAssignment> GuestNeedAssignments => Set<GuestNeedAssignment>();
 
@@ -56,6 +57,18 @@ public sealed class PlannerDbContext(DbContextOptions<PlannerDbContext> options)
             .OnDelete(DeleteBehavior.Cascade);
         assignments.HasOne<GuestNeed>().WithMany().HasForeignKey(assignment => assignment.NeedKey)
             .OnDelete(DeleteBehavior.Restrict);
+
+        var conflicts = model.Entity<GuestConflict>();
+        conflicts.HasKey(conflict => new { conflict.FirstGuestId, conflict.SecondGuestId });
+        conflicts.HasOne<Guest>().WithMany().HasForeignKey(conflict => conflict.FirstGuestId)
+            .OnDelete(DeleteBehavior.Cascade);
+        conflicts.HasOne<Guest>().WithMany().HasForeignKey(conflict => conflict.SecondGuestId)
+            .OnDelete(DeleteBehavior.Cascade);
+        conflicts.ToTable("GuestConflicts", table =>
+        {
+            table.HasCheckConstraint("DifferentGuests", "FirstGuestId <> SecondGuestId");
+            table.HasCheckConstraint("NonnegativeDistance", "MinimumBetween >= 0");
+        });
 
         var guests = model.Entity<Guest>();
         guests.Ignore(guest => guest.Appearance);

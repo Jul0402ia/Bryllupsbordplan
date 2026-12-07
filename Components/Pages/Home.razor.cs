@@ -9,7 +9,7 @@ namespace Bryllupsbordplan.Components.Pages;
 
 public partial class Home : IAsyncDisposable
 {
-    private enum DialogKind { None, AddTable, EditTable, DeleteTable, JoinTables, AddDecoration, EditDecorationSize, PickAppearance, EditGuest, DeleteGuest, AddNeed, EditNeed, DeleteNeed }
+    private enum DialogKind { None, AddTable, EditTable, DeleteTable, JoinTables, AddDecoration, EditDecorationSize, PickAppearance, EditGuest, DeleteGuest, AddNeed, EditNeed, DeleteNeed, JoinConflictResult }
 
     [Inject] private PlanService Plans { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
@@ -30,6 +30,8 @@ public partial class Home : IAsyncDisposable
     private string _newGuestName = "";
     private GuestAppearance _newGuestAppearance;
     private readonly List<GuestNeedInput> _newGuestNeeds = [];
+    private readonly Dictionary<Guid, string> _newGuestConflicts = [];
+    private Dictionary<Guid, string> _draftGuestConflicts = [];
     private string _guestNeedFilter = "";
     private GuestNeedView? _dialogNeed;
     private string _draftNeedLabel = "";
@@ -104,6 +106,7 @@ public partial class Home : IAsyncDisposable
         DialogKind.AddNeed => "Tilføj et særligt behov",
         DialogKind.EditNeed => "Rediger særligt behov",
         DialogKind.DeleteNeed => "Slet særligt behov?",
+        DialogKind.JoinConflictResult => "Gæster flyttet på grund af konflikter",
         DialogKind.DeleteGuest => "Slet gæsten?",
         _ => ""
     };
@@ -150,11 +153,12 @@ public partial class Home : IAsyncDisposable
     private async Task AddGuestAsync()
     {
         _guestFormError = null;
-        if (await ApplyAsync(() => Plans.AddGuestAsync(_newGuestName, _newGuestAppearance, FilledNeeds(_newGuestNeeds)), error => _guestFormError = error))
+        if (await ApplyAsync(() => Plans.AddGuestAsync(_newGuestName, _newGuestAppearance, FilledNeeds(_newGuestNeeds), ReadConflicts(_newGuestConflicts)), error => _guestFormError = error))
         {
             _newGuestName = "";
             _newGuestAppearance = default;
             _newGuestNeeds.Clear();
+            _newGuestConflicts.Clear();
         }
     }
 
@@ -209,6 +213,8 @@ public partial class Home : IAsyncDisposable
         _dialogGuest = guest;
         _draftName = guest.Name;
         _draftAppearance = guest.Appearance;
+        _draftGuestConflicts = guest.Conflicts.ToDictionary(
+            conflict => conflict.GuestId, conflict => conflict.MinimumBetween.ToString(CultureInfo.InvariantCulture));
         _draftGuestNeeds = guest.Needs.Select(need => new GuestNeedInput(need.Label, need.Color, need.Key)).ToList();
         _dialog = DialogKind.EditGuest;
     }
@@ -230,6 +236,7 @@ public partial class Home : IAsyncDisposable
         _removedSeats.Clear();
         _pendingJoin = null;
         _joinPreview = null;
+        _joinConflictRemovals = [];
     }
 
     private void CapacityChanged(ChangeEventArgs args)
@@ -356,8 +363,13 @@ public partial class Home : IAsyncDisposable
         ? ApplyDialogAsync(() => Plans.DeleteGuestNeedAsync(need.Key))
         : Task.CompletedTask;
 
+    private static GuestConflictInput[] ReadConflicts(Dictionary<Guid, string> draft) =>
+        draft.Select(entry => new GuestConflictInput(entry.Key,
+            int.TryParse(entry.Value, NumberStyles.None, CultureInfo.InvariantCulture, out int minimum)
+                ? minimum : throw new PlanRuleException("Angiv 0 eller et positivt heltal for borde imellem."))).ToArray();
+
     private Task SaveGuestAsync() => _dialogGuest is { } guest
-        ? ApplyDialogAsync(() => Plans.EditGuestAsync(guest.Id, _draftName, _draftAppearance, FilledNeeds(_draftGuestNeeds)))
+        ? ApplyDialogAsync(() => Plans.EditGuestAsync(guest.Id, _draftName, _draftAppearance, FilledNeeds(_draftGuestNeeds), ReadConflicts(_draftGuestConflicts)))
         : Task.CompletedTask;
 
     private Task ConfirmDeleteAsync()

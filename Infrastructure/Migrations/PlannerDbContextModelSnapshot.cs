@@ -50,6 +50,29 @@ namespace Bryllupsbordplan.Infrastructure.Migrations
                     b.ToTable("Guests");
                 });
 
+            modelBuilder.Entity("Bryllupsbordplan.Domain.GuestConflict", b =>
+                {
+                    b.Property<Guid>("FirstGuestId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("SecondGuestId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("MinimumBetween")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("FirstGuestId", "SecondGuestId");
+
+                    b.HasIndex("SecondGuestId");
+
+                    b.ToTable("GuestConflicts", null, t =>
+                        {
+                            t.HasCheckConstraint("DifferentGuests", "FirstGuestId <> SecondGuestId");
+
+                            t.HasCheckConstraint("NonnegativeDistance", "MinimumBetween >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Bryllupsbordplan.Domain.GuestNeed", b =>
                 {
                     b.Property<string>("Key")
@@ -231,6 +254,21 @@ namespace Bryllupsbordplan.Infrastructure.Migrations
                         .WithOne()
                         .HasForeignKey("Bryllupsbordplan.Domain.Guest", "SeatId")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Bryllupsbordplan.Domain.GuestConflict", b =>
+                {
+                    b.HasOne("Bryllupsbordplan.Domain.Guest", null)
+                        .WithMany()
+                        .HasForeignKey("FirstGuestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Bryllupsbordplan.Domain.Guest", null)
+                        .WithMany()
+                        .HasForeignKey("SecondGuestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Bryllupsbordplan.Domain.GuestNeedAssignment", b =>
