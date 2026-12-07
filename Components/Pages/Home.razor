@@ -188,7 +188,7 @@
                 </div>
                 <span class="counter">@_plan.Guests.Count</span>
             </div>
-            <form class="add-guest-form" @onsubmit="AddGuestAsync" @onsubmit:preventDefault>
+            <form class="add-guest-form" novalidate @onsubmit="AddGuestAsync" @onsubmit:preventDefault>
                 <label for="guest-name">Tilføj en gæst</label>
                 <div class="add-guest-row">
                     <input id="guest-name" name="guestName" type="text" autocomplete="off" disabled="@Disabled"
@@ -204,6 +204,7 @@
                     <Icon Name="edit" Size="17" />
                 </button>
                 <GuestNeedsEditor Draft="_newGuestNeeds" Options="_plan.GuestNeeds" Disabled="Disabled" />
+                <GuestConflictEditor Draft="_newGuestConflicts" Guests="_plan.Guests" Disabled="Disabled" />
                 @if (_guestFormError is not null)
                 {
                     <p class="inline-error" role="alert">@_guestFormError</p>
@@ -522,6 +523,21 @@
                 </div>
             </div>
         }
+        else if (_dialog == DialogKind.JoinConflictResult)
+        {
+            <div class="confirm-content">
+                <p>Samlingen er gemt. Disse gæster er flyttet til <strong>Ikke placeret</strong>.</p>
+                <ul class="affected-guests">
+                    @foreach (var removal in _joinConflictRemovals)
+                    {
+                        <li><strong>@removal.GuestName</strong> sad for tæt på @string.Join(", ", removal.NearbyGuestNames).</li>
+                    }
+                </ul>
+                <div class="dialog-actions">
+                    <button class="button button-primary" type="button" autofocus @onclick="CloseDialog">OK</button>
+                </div>
+            </div>
+        }
         else if (_dialog is DialogKind.AddNeed or DialogKind.EditNeed)
         {
             <form class="editor" @onsubmit="SaveNeedAsync" @onsubmit:preventDefault>
@@ -564,6 +580,7 @@
                 <label for="edit-guest-name">Gæstens navn</label>
                 <input id="edit-guest-name" @bind="_draftName" @bind:event="oninput" autofocus />
                 <GuestNeedsEditor Draft="_draftGuestNeeds" Options="_plan.GuestNeeds" Disabled="_busy" />
+                <GuestConflictEditor Draft="_draftGuestConflicts" Guests="_plan.Guests" GuestId="_dialogGuest?.Id" Disabled="_busy" />
                 <GuestAvatarPicker @bind-Appearance="_draftAppearance" />
                 @if (_dialogError is not null)
                 {

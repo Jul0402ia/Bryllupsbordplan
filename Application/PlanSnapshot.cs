@@ -39,9 +39,11 @@ public sealed record TableGroupView(
     public bool IsJoined => Tables.Count > 1;
 }
 
+public sealed record GuestConflictView(Guid GuestId, string GuestName, int MinimumBetween);
+
 public sealed record GuestView(
     Guid Id, string Name, Guid? SeatId, string? TableName, int? SeatNumber, GuestAppearance Appearance,
-    IReadOnlyList<GuestNeedView> Needs)
+    IReadOnlyList<GuestNeedView> Needs, IReadOnlyList<GuestConflictView> Conflicts)
 {
     public bool IsPlaced => SeatId.HasValue;
     public string NeedsText => string.Join(", ", Needs.Select(need => need.Label));
@@ -74,13 +76,22 @@ public sealed record PlanSnapshot(
             .ToDictionary(seat => seat.Id);
         var needsByKey = plan.Needs.ToDictionary(need => need.Key, need => new GuestNeedView(need.Key, need.Label, need.Color));
         var needsByGuest = plan.NeedAssignments.ToLookup(assignment => assignment.GuestId);
+        var namesByGuest = plan.Guests.ToDictionary(guest => guest.Id, guest => guest.Name);
+        var conflictsByGuest = plan.Conflicts.SelectMany(conflict => new[]
+        {
+            (GuestId: conflict.FirstGuestId, OtherId: conflict.SecondGuestId, conflict.MinimumBetween),
+            (GuestId: conflict.SecondGuestId, OtherId: conflict.FirstGuestId, conflict.MinimumBetween)
+        }).ToLookup(conflict => conflict.GuestId);
         var guests = plan.Guests.Select(guest =>
         {
             var needs = needsByGuest[guest.Id].Select(assignment => needsByKey[assignment.NeedKey])
                 .OrderBy(need => need.Label, NeedOrder).ToArray();
+            var conflicts = conflictsByGuest[guest.Id]
+                .Select(conflict => new GuestConflictView(conflict.OtherId, namesByGuest[conflict.OtherId], conflict.MinimumBetween))
+                .OrderBy(conflict => conflict.GuestName, NeedOrder).ToArray();
             if (guest.SeatId is Guid seatId && seatLocations.TryGetValue(seatId, out var seat))
-                return new GuestView(guest.Id, guest.Name, seatId, seat.Name, seat.Number, guest.Appearance, needs);
-            return new GuestView(guest.Id, guest.Name, null, null, null, guest.Appearance, needs);
+                return new GuestView(guest.Id, guest.Name, seatId, seat.Name, seat.Number, guest.Appearance, needs, conflicts);
+            return new GuestView(guest.Id, guest.Name, null, null, null, guest.Appearance, needs, conflicts);
         }).OrderBy(guest => guest.Name, StringComparer.Create(
             System.Globalization.CultureInfo.GetCultureInfo("da-DK"), ignoreCase: true)).ToArray();
         var occupants = guests.Where(guest => guest.SeatId.HasValue)

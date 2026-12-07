@@ -1,9 +1,9 @@
 namespace Bryllupsbordplan.Domain;
 
-public sealed class SeatingPlan(
+public sealed partial class SeatingPlan(
     IEnumerable<PlanTable> tables, IEnumerable<Guest> guests, IEnumerable<TableLink>? links = null,
     PlanRoom? room = null, IEnumerable<RoomDecoration>? decorations = null,
-    IEnumerable<GuestNeed>? needs = null, IEnumerable<GuestNeedAssignment>? needAssignments = null)
+    IEnumerable<GuestNeed>? needs = null, IEnumerable<GuestNeedAssignment>? needAssignments = null, IEnumerable<GuestConflict>? conflicts = null)
 {
     public const int MaxTables = 20;
     public const int MaxSeatsPerTable = 20;
@@ -17,6 +17,10 @@ public sealed class SeatingPlan(
     private readonly Dictionary<string, GuestNeed> _needs = (needs ?? []).ToDictionary(need => need.Key);
     private readonly HashSet<GuestNeedAssignment> _needAssignments = [.. needAssignments ?? []];
 
+    private readonly Dictionary<(Guid First, Guid Second), GuestConflict> _conflicts =
+        (conflicts ?? []).ToDictionary(conflict => conflict.Key);
+
+    public IReadOnlyCollection<GuestConflict> Conflicts => _conflicts.Values;
     public IReadOnlyCollection<GuestNeed> Needs => _needs.Values;
     public IReadOnlyCollection<GuestNeedAssignment> NeedAssignments => _needAssignments;
 
@@ -158,12 +162,13 @@ public sealed class SeatingPlan(
 
     internal IReadOnlyList<Guest> PreviewJoin(TableJoin request) => PrepareJoin(request).Guests;
 
-    public void JoinTables(TableJoin request, IReadOnlyCollection<Guid> confirmedGuests)
+    public IReadOnlyList<ConflictRemoval> JoinTables(TableJoin request, IReadOnlyCollection<Guid> confirmedGuests)
     {
         var join = PrepareJoin(request);
         if (!join.Guests.Select(guest => guest.Id).ToHashSet().SetEquals(confirmedGuests))
             throw new PlanRuleException("Gæsternes placering har ændret sig. Se, hvem der bliver flyttet, og bekræft igen.");
 
+        var conflictGuests = ConflictsAfterJoin(request, join.ReplacedLink, join.Guests);
         if (join.ReplacedLink?.Other(request.MovingTableId) != request.TargetTableId)
         {
             if (join.ReplacedLink is { } replaced)
@@ -172,7 +177,10 @@ public sealed class SeatingPlan(
         }
         foreach (var guest in join.Guests)
             guest.Assign(null);
+        foreach (var guest in conflictGuests.Keys)
+            guest.Assign(null);
         join.Group.MoveTo(join.Group.Anchor);
+        return conflictGuests.Select(pair => new ConflictRemoval(pair.Key.Name, pair.Value)).ToArray();
     }
 
     private (TableGroup Group, Guest[] Guests, TableLink? ReplacedLink) PrepareJoin(TableJoin request)
@@ -276,19 +284,24 @@ public sealed class SeatingPlan(
         _tables.Remove(table);
     }
 
-    public void AddGuest(string rawName, GuestAppearance appearance = default, IReadOnlyList<GuestNeedInput>? needs = null)
+    public void AddGuest(string rawName, GuestAppearance appearance = default, IReadOnlyList<GuestNeedInput>? needs = null, IReadOnlyList<GuestConflictInput>? conflicts = null)
     {
         var guest = new Guest(UniqueGuestName(rawName), appearance);
+        var parsedConflicts = ParseConflicts(guest, conflicts ?? []);
         SetGuestNeeds(guest.Id, ParseNeeds(needs ?? []));
+        SetGuestConflicts(guest.Id, parsedConflicts);
         _guests.Add(guest);
     }
 
-    public void EditGuest(Guid id, string rawName, GuestAppearance appearance, IReadOnlyList<GuestNeedInput>? needs = null)
+    public void EditGuest(Guid id, string rawName, GuestAppearance appearance, IReadOnlyList<GuestNeedInput>? needs = null, IReadOnlyList<GuestConflictInput>? conflicts = null)
     {
         var guest = FindGuest(id);
         var name = UniqueGuestName(rawName, id);
         var parsedNeeds = needs is null ? null : ParseNeeds(needs);
+        var parsedConflicts = conflicts is null ? null : ParseConflicts(guest, conflicts);
         guest.Edit(name, appearance);
+        if (parsedConflicts is not null)
+            SetGuestConflicts(id, parsedConflicts);
         if (parsedNeeds is not null)
             SetGuestNeeds(id, parsedNeeds);
     }
@@ -297,6 +310,8 @@ public sealed class SeatingPlan(
     {
         _guests.Remove(FindGuest(id));
         _needAssignments.RemoveWhere(assignment => assignment.GuestId == id);
+        foreach (var conflict in _conflicts.Values.Where(conflict => conflict.Involves(id)).ToArray())
+            _conflicts.Remove(conflict.Key);
     }
 
     public void AddGuestNeed(string rawLabel, GuestNeedColor color)
@@ -362,13 +377,24 @@ public sealed class SeatingPlan(
     public void PlaceGuest(Guid guestId, Guid seatId)
     {
         Guest guest = FindGuest(guestId);
-        if (!_tables.Any(table => table.Seats.Any(seat => seat.Id == seatId)))
+        var table = _tables.Find(table => table.Seats.Any(seat => seat.Id == seatId));
+        if (table is null)
             throw new PlanRuleException("Stolen findes ikke længere. Vælg en ledig stol.");
         if (Groups().Any(group => group.CoveredSeats().Contains(seatId)))
             throw new PlanRuleException("Stolen er skjult ved en bordsamling. Vælg en ledig stol.");
 
         if (_guests.Any(other => other.Id != guestId && other.SeatId == seatId))
             throw new PlanRuleException("Stolen er optaget. Vælg en ledig stol.");
+
+        var seatedTables = SeatedTables();
+        foreach (var conflict in _conflicts.Values.Where(conflict => conflict.Involves(guestId)))
+        {
+            var otherId = conflict.Other(guestId);
+            if (seatedTables.TryGetValue(otherId, out Guid otherTable)
+                && TooClose(table.Id, otherTable, conflict.MinimumBetween, _links))
+                throw new PlanRuleException(
+                    $"Placeringen er for tæt på {FindGuest(otherId).Name}. {DistanceRule(conflict.MinimumBetween)}");
+        }
 
         guest.Assign(seatId);
     }

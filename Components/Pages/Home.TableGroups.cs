@@ -8,6 +8,7 @@ public partial class Home
 {
     private TableJoin? _pendingJoin;
     private IReadOnlyList<AffectedGuest>? _joinPreview;
+    private IReadOnlyList<ConflictRemoval> _joinConflictRemovals = [];
 
     [JSInvokable]
     public Task AttachTable(Guid movingId, Guid targetId, double x, double y, Guid? replacingNeighborId) => InvokeAsync(async () =>
@@ -22,7 +23,7 @@ public partial class Home
 
         if (affected is { Count: 0 })
         {
-            await ApplyAsync(() => Plans.JoinTablesAsync(request, []), ShowNotice);
+            await CommitJoinAsync(request, [], ShowNotice);
         }
         else if (affected is not null)
         {
@@ -59,20 +60,36 @@ public partial class Home
             return;
 
         var confirmedGuests = _joinPreview.Select(guest => guest.Id).ToArray();
-        if (await ApplyAsync(() => Plans.JoinTablesAsync(request, confirmedGuests), error => _dialogError = error))
+        if (await CommitJoinAsync(request, confirmedGuests, error => _dialogError = error))
+            return;
+
+        var refreshed = await PreviewJoinAsync(request, error =>
         {
-            CloseDialog();
-        }
-        else
-        {
-            var refreshed = await PreviewJoinAsync(request, error =>
-            {
-                if (_pendingJoin == request)
-                    _dialogError = error;
-            });
             if (_pendingJoin == request)
-                _joinPreview = refreshed;
+                _dialogError = error;
+        });
+        if (_pendingJoin == request)
+            _joinPreview = refreshed;
+    }
+
+    private async Task<bool> CommitJoinAsync(TableJoin request, IReadOnlyCollection<Guid> confirmedGuests, Action<string> showError)
+    {
+        IReadOnlyList<ConflictRemoval> removals = [];
+        if (!await ApplyAsync(async () =>
+        {
+            var result = await Plans.JoinTablesAsync(request, confirmedGuests);
+            removals = result.ConflictRemovals;
+            return result.Snapshot;
+        }, showError))
+            return false;
+
+        CloseDialog();
+        if (removals.Count > 0)
+        {
+            _joinConflictRemovals = removals;
+            _dialog = DialogKind.JoinConflictResult;
         }
+        return true;
     }
 
     [JSInvokable]

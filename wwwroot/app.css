@@ -608,3 +608,12 @@ input::placeholder { color: #71685a; opacity: 1; }
     min-width: 0; border: 1px solid var(--line); border-radius: 7px; background: var(--paper);
 }
 .catalog-need-row .guest-info { flex: 1 1 auto; }
+
+.guest-conflict-editor { min-inline-size: 0; margin: 12px 0 0; padding: 0; border: 0; }
+.guest-conflict-editor legend { margin-bottom: 6px; font-size: .875rem; font-weight: 750; }
+.guest-conflict-editor legend span { font-weight: 400; }
+.guest-conflict-editor p { margin: 0 0 8px; color: var(--muted); font-size: .8125rem; }
+.guest-conflict-row { display: flex; align-items: flex-start; gap: 6px; margin-bottom: 8px; }
+.guest-conflict-row label { display: grid; flex: 1 1 auto; gap: 3px; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.guest-conflict-row label span { font-size: .8125rem; font-weight: 400; }
+.guest-conflict-row input { max-width: 100%; }

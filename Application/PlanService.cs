@@ -49,8 +49,12 @@ public sealed class PlanService(IPlanStore store)
         return plan.PreviewJoin(request).Select(guest => new AffectedGuest(guest.Id, guest.Name)).ToArray();
     }
 
-    public Task<PlanSnapshot> JoinTablesAsync(TableJoin request, IReadOnlyCollection<Guid> confirmedGuests) =>
-        ChangeAsync(plan => plan.JoinTables(request, confirmedGuests));
+    public async Task<JoinResult> JoinTablesAsync(TableJoin request, IReadOnlyCollection<Guid> confirmedGuests)
+    {
+        IReadOnlyList<ConflictRemoval> removals = [];
+        var snapshot = await ChangeAsync(plan => removals = plan.JoinTables(request, confirmedGuests));
+        return new JoinResult(snapshot, removals);
+    }
 
     public Task<PlanSnapshot> SplitTablesAsync(Guid leftId, Guid rightId) =>
         ChangeAsync(plan => plan.SplitTables(leftId, rightId));
@@ -58,11 +62,13 @@ public sealed class PlanService(IPlanStore store)
     public Task<PlanSnapshot> DeleteTableAsync(Guid tableId) =>
         ChangeAsync(plan => plan.DeleteTable(tableId));
 
-    public Task<PlanSnapshot> AddGuestAsync(string name, GuestAppearance appearance = default, IReadOnlyList<GuestNeedInput>? needs = null) =>
-        ChangeAsync(plan => plan.AddGuest(name, appearance, needs));
+    public Task<PlanSnapshot> AddGuestAsync(string name, GuestAppearance appearance = default, IReadOnlyList<GuestNeedInput>? needs = null,
+        IReadOnlyList<GuestConflictInput>? conflicts = null) =>
+        ChangeAsync(plan => plan.AddGuest(name, appearance, needs, conflicts));
 
-    public Task<PlanSnapshot> EditGuestAsync(Guid guestId, string name, GuestAppearance appearance, IReadOnlyList<GuestNeedInput>? needs = null) =>
-        ChangeAsync(plan => plan.EditGuest(guestId, name, appearance, needs));
+    public Task<PlanSnapshot> EditGuestAsync(Guid guestId, string name, GuestAppearance appearance, IReadOnlyList<GuestNeedInput>? needs = null,
+        IReadOnlyList<GuestConflictInput>? conflicts = null) =>
+        ChangeAsync(plan => plan.EditGuest(guestId, name, appearance, needs, conflicts));
 
     public Task<PlanSnapshot> AddGuestNeedAsync(string label, GuestNeedColor color) =>
         ChangeAsync(plan => plan.AddGuestNeed(label, color));
@@ -90,3 +96,5 @@ public sealed class PlanService(IPlanStore store)
 }
 
 public sealed record AffectedGuest(Guid Id, string Name);
+
+public sealed record JoinResult(PlanSnapshot Snapshot, IReadOnlyList<ConflictRemoval> ConflictRemovals);
