@@ -34,6 +34,40 @@
         <p>Indret lokalet, og træk gæsterne hen til deres pladser.</p>
     </div>
 
+    @if (_catalog is { } catalog && OpenPlan is { } openPlan)
+    {
+        <section class="panel plan-toolbar" aria-label="Administrer bordplaner">
+            <div class="plan-selector">
+                <label for="active-plan">Bordplan</label>
+                <select id="active-plan" disabled="@CatalogDisabled"
+                        @bind:get='openPlan.Id.ToString("D")' @bind:set="SwitchPlanAsync">
+                    @foreach (var plan in catalog.Plans)
+                    {
+                        <option value="@plan.Id.ToString("D")">@plan.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="plan-actions">
+                <button class="button button-primary" type="button" disabled="@CatalogDisabled" aria-haspopup="dialog"
+                        @onclick="() => OpenPlanDialog(DialogKind.AddPlan)">
+                    <Icon Name="plus" Size="16" /> Ny bordplan
+                </button>
+                <button class="button button-secondary" type="button" disabled="@CatalogDisabled" aria-haspopup="dialog"
+                        @onclick="() => OpenPlanDialog(DialogKind.RenamePlan)">Omdøb</button>
+                <button class="button button-secondary" type="button" disabled="@(CatalogDisabled || _loadFailed)" aria-haspopup="dialog"
+                        @onclick="() => OpenPlanDialog(DialogKind.CopyPlan)">Kopiér</button>
+                <button class="button button-secondary danger-quiet" type="button"
+                        disabled="@(CatalogDisabled || catalog.Plans.Count == 1)" aria-haspopup="dialog"
+                        aria-describedby="@(catalog.Plans.Count == 1 ? "last-plan-help" : null)"
+                        @onclick="() => OpenPlanDialog(DialogKind.DeletePlan)">Slet</button>
+            </div>
+            @if (catalog.Plans.Count == 1)
+            {
+                <small class="field-help last-plan-help" id="last-plan-help">Opret en anden bordplan, før du sletter den sidste.</small>
+            }
+        </section>
+    }
+
     @if (_loadFailed)
     {
         <section class="panel load-error" role="alert">
@@ -350,7 +384,47 @@
 @if (_dialog != DialogKind.None)
 {
     <PlannerDialog Title="@DialogTitle" Busy="_busy" Close="CloseDialog">
-        @if (_dialog == DialogKind.AddDecoration)
+        @if (_dialog is DialogKind.AddPlan or DialogKind.RenamePlan or DialogKind.CopyPlan)
+        {
+            <form class="editor" @onsubmit="SavePlanAsync" @onsubmit:preventDefault>
+                @if (_dialog == DialogKind.CopyPlan && OpenPlan is { } source)
+                {
+                    <p>Kopiér “@source.Name” med hele planens indhold.</p>
+                }
+                <label for="plan-name">Bordplanens navn</label>
+                <input id="plan-name" type="text" autocomplete="off" disabled="@_busy"
+                       @bind="_draftPlanName" @bind:event="oninput" autofocus />
+                @if (_dialogError is not null)
+                {
+                    <p class="inline-error" role="alert">@_dialogError</p>
+                }
+                <div class="dialog-actions">
+                    <button class="button button-secondary" type="button" disabled="@_busy" @onclick="CloseDialog">Annuller</button>
+                    <button class="button button-primary" type="submit" disabled="@_busy">@(_dialog switch
+                    {
+                        DialogKind.AddPlan => "Opret",
+                        DialogKind.CopyPlan => "Kopiér",
+                        _ => "Gem navn"
+                    })</button>
+                </div>
+            </form>
+        }
+        else if (_dialog == DialogKind.DeletePlan && OpenPlan is { } deletingPlan)
+        {
+            <div class="confirm-content">
+                <p>Er du sikker på, at du vil slette <strong>“@deletingPlan.Name”</strong>?</p>
+                <p>Alle gæster, borde og dekorationer i denne plan slettes permanent.</p>
+                @if (_dialogError is not null)
+                {
+                    <p class="inline-error" role="alert">@_dialogError</p>
+                }
+                <div class="dialog-actions">
+                    <button class="button button-secondary" type="button" disabled="@_busy" autofocus @onclick="CloseDialog">Annuller</button>
+                    <button class="button button-danger" type="button" disabled="@_busy" @onclick="DeletePlanAsync">Slet bordplan</button>
+                </div>
+            </div>
+        }
+        else if (_dialog == DialogKind.AddDecoration)
         {
             <DecorationPicker Disabled="Disabled" Add="AddDecorationAsync" />
             @if (_dialogError is not null)
