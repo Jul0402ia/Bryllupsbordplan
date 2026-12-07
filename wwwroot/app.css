@@ -261,15 +261,13 @@ ul { padding: 0; margin: 0; list-style: none; }
 .dragging-table .table-surface, .dragging-table { cursor: grabbing; }
 
 .guest-panel { position: sticky; top: 15px; }
-.add-guest-form { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
-.add-guest-form label, .editor > label, .shape-field legend { display: block; font-size: .875rem; font-weight: 750; margin-bottom: 6px; }
-.add-guest-row { display: flex; gap: 7px; }
+.add-guest-trigger { margin-top: 14px; }
+.editor > label, .shape-field legend { display: block; font-size: .875rem; font-weight: 750; margin-bottom: 6px; }
 input[type="text"], input[type="number"], .editor > input {
     width: 100%; min-width: 0; min-height: 42px; padding: 8px 10px; border-radius: 7px;
     border: 1px solid var(--line-strong); color: var(--ink); background: var(--paper); font-size: .9375rem;
 }
 input::placeholder { color: #71685a; opacity: 1; }
-.add-guest-button { width: 42px; flex: 0 0 42px; padding: 0; }
 .list-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
 .list-heading h3 { font-size: .875rem; font-weight: 700; }
 .unplaced-section, .placed-section { margin-top: 20px; }

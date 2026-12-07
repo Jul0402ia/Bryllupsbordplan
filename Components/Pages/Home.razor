@@ -188,28 +188,10 @@
                 </div>
                 <span class="counter">@_plan.Guests.Count</span>
             </div>
-            <form class="add-guest-form" novalidate @onsubmit="AddGuestAsync" @onsubmit:preventDefault>
-                <label for="guest-name">Tilføj en gæst</label>
-                <div class="add-guest-row">
-                    <input id="guest-name" name="guestName" type="text" autocomplete="off" disabled="@Disabled"
-                           placeholder="Skriv gæstens navn" @bind="_newGuestName" @bind:event="oninput"
-                           @bind:after="ClearGuestFormError" />
-                    <button class="button button-primary add-guest-button" type="submit" disabled="@Disabled"
-                            aria-label="Tilføj gæst" title="Tilføj gæst"><Icon Name="plus" Size="21" /></button>
-                </div>
-                <button class="portrait-trigger" type="button" disabled="@Disabled" aria-haspopup="dialog"
-                        title="@PortraitCatalog.Describe(_newGuestAppearance)" @onclick="OpenGuestAppearance">
-                    <Avatar Appearance="_newGuestAppearance" />
-                    <strong>Vælg emoji</strong>
-                    <Icon Name="edit" Size="17" />
-                </button>
-                <GuestNeedsEditor Draft="_newGuestNeeds" Options="_plan.GuestNeeds" Disabled="Disabled" />
-                <GuestConflictEditor Draft="_newGuestConflicts" Guests="_plan.Guests" Disabled="Disabled" />
-                @if (_guestFormError is not null)
-                {
-                    <p class="inline-error" role="alert">@_guestFormError</p>
-                }
-            </form>
+            <button type="button" class="button button-primary add-guest-trigger" disabled="@Disabled"
+                    aria-haspopup="dialog" @onclick="OpenNewGuest">
+                <Icon Name="plus" Size="19" /> Tilføj gæst
+            </button>
 
             <section class="unplaced-section" aria-labelledby="unplaced-heading">
                 <div class="list-heading">
@@ -574,31 +556,39 @@
                 </div>
             </div>
         }
-        else if (_dialog == DialogKind.EditGuest)
+        else if (_dialog is DialogKind.AddGuest or DialogKind.EditGuest)
         {
+            bool adding = _dialog == DialogKind.AddGuest;
             <form class="editor" @onsubmit="SaveGuestAsync" @onsubmit:preventDefault novalidate>
-                <label for="edit-guest-name">Gæstens navn</label>
-                <input id="edit-guest-name" @bind="_draftName" @bind:event="oninput" autofocus />
+                <label for="guest-dialog-name">Gæstens navn</label>
+                <input id="guest-dialog-name" type="text" autocomplete="off" disabled="@_busy"
+                       @bind="_draftName" @bind:event="oninput" autofocus />
+                @if (adding)
+                {
+                    <details>
+                        <summary class="portrait-trigger" title="@PortraitCatalog.Describe(_draftAppearance)">
+                            <Avatar Appearance="_draftAppearance" />
+                            <strong>Vælg emoji</strong>
+                            <Icon Name="edit" Size="17" />
+                        </summary>
+                        <GuestAvatarPicker @bind-Appearance="_draftAppearance" />
+                    </details>
+                }
                 <GuestNeedsEditor Draft="_draftGuestNeeds" Options="_plan.GuestNeeds" Disabled="_busy" />
                 <GuestConflictEditor Draft="_draftGuestConflicts" Guests="_plan.Guests" GuestId="_dialogGuest?.Id" Disabled="_busy" />
-                <GuestAvatarPicker @bind-Appearance="_draftAppearance" />
+                @if (!adding)
+                {
+                    <GuestAvatarPicker @bind-Appearance="_draftAppearance" />
+                }
                 @if (_dialogError is not null)
                 {
                     <p class="inline-error" role="alert">@_dialogError</p>
                 }
                 <div class="dialog-actions">
                     <button type="button" class="button button-secondary" disabled="@_busy" @onclick="CloseDialog">Annuller</button>
-                    <button class="button button-primary" type="submit" disabled="@_busy">Gem ændringer</button>
+                    <button class="button button-primary" type="submit" disabled="@_busy">@(adding ? "Tilføj gæst" : "Gem ændringer")</button>
                 </div>
             </form>
-        }
-        else if (_dialog == DialogKind.PickAppearance)
-        {
-            <GuestAvatarPicker @bind-Appearance="_draftAppearance" />
-            <div class="dialog-actions">
-                <button type="button" class="button button-secondary" @onclick="CloseDialog">Annuller</button>
-                <button type="button" class="button button-primary" @onclick="UseGuestAppearance">Brug emoji</button>
-            </div>
         }
         else
         {

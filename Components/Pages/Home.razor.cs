@@ -9,7 +9,7 @@ namespace Bryllupsbordplan.Components.Pages;
 
 public partial class Home : IAsyncDisposable
 {
-    private enum DialogKind { None, AddTable, EditTable, DeleteTable, JoinTables, AddDecoration, EditDecorationSize, PickAppearance, EditGuest, DeleteGuest, AddNeed, EditNeed, DeleteNeed, JoinConflictResult }
+    private enum DialogKind { None, AddTable, EditTable, DeleteTable, JoinTables, AddDecoration, EditDecorationSize, AddGuest, EditGuest, DeleteGuest, AddNeed, EditNeed, DeleteNeed, JoinConflictResult }
 
     [Inject] private PlanService Plans { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
@@ -27,17 +27,12 @@ public partial class Home : IAsyncDisposable
     private bool _saveFailed;
     private bool _busy;
     private Guid? _selectedGuestId;
-    private string _newGuestName = "";
-    private GuestAppearance _newGuestAppearance;
-    private readonly List<GuestNeedInput> _newGuestNeeds = [];
-    private readonly Dictionary<Guid, string> _newGuestConflicts = [];
     private Dictionary<Guid, string> _draftGuestConflicts = [];
     private string _guestNeedFilter = "";
     private GuestNeedView? _dialogNeed;
     private string _draftNeedLabel = "";
     private GuestNeedColor _draftNeedColor;
     private List<GuestNeedInput> _draftGuestNeeds = [];
-    private string? _guestFormError;
     private string? _notice;
     private string? _dialogError;
     private DialogKind _dialog;
@@ -101,7 +96,7 @@ public partial class Home : IAsyncDisposable
         DialogKind.JoinTables => _pendingJoin?.ReplacingNeighborId is null ? "Sæt borde sammen" : "Flyt samling",
         DialogKind.AddDecoration => "Tilføj dekoration",
         DialogKind.EditDecorationSize => "Angiv størrelse på buffetbordet",
-        DialogKind.PickAppearance => "Vælg en emoji",
+        DialogKind.AddGuest => "Tilføj gæst",
         DialogKind.EditGuest => "Rediger gæst",
         DialogKind.AddNeed => "Tilføj et særligt behov",
         DialogKind.EditNeed => "Rediger særligt behov",
@@ -150,20 +145,6 @@ public partial class Home : IAsyncDisposable
             await ApplyAsync(() => Plans.ChangeRoomFloorAsync(floor), ShowNotice);
     }
 
-    private async Task AddGuestAsync()
-    {
-        _guestFormError = null;
-        if (await ApplyAsync(() => Plans.AddGuestAsync(_newGuestName, _newGuestAppearance, FilledNeeds(_newGuestNeeds), ReadConflicts(_newGuestConflicts)), error => _guestFormError = error))
-        {
-            _newGuestName = "";
-            _newGuestAppearance = default;
-            _newGuestNeeds.Clear();
-            _newGuestConflicts.Clear();
-        }
-    }
-
-    private void ClearGuestFormError() => _guestFormError = null;
-
     private void OpenNewTable()
     {
         _draftName = "";
@@ -196,16 +177,13 @@ public partial class Home : IAsyncDisposable
         _dialog = DialogKind.DeleteTable;
     }
 
-    private void OpenGuestAppearance()
+    private void OpenNewGuest()
     {
-        _draftAppearance = _newGuestAppearance;
-        _dialog = DialogKind.PickAppearance;
-    }
-
-    private void UseGuestAppearance()
-    {
-        _newGuestAppearance = _draftAppearance;
-        CloseDialog();
+        _draftName = "";
+        _draftAppearance = default;
+        _draftGuestNeeds = [];
+        _draftGuestConflicts = [];
+        _dialog = DialogKind.AddGuest;
     }
 
     private void OpenEditGuest(GuestView guest)
@@ -368,9 +346,14 @@ public partial class Home : IAsyncDisposable
             int.TryParse(entry.Value, NumberStyles.None, CultureInfo.InvariantCulture, out int minimum)
                 ? minimum : throw new PlanRuleException("Angiv 0 eller et positivt heltal for borde imellem."))).ToArray();
 
-    private Task SaveGuestAsync() => _dialogGuest is { } guest
-        ? ApplyDialogAsync(() => Plans.EditGuestAsync(guest.Id, _draftName, _draftAppearance, FilledNeeds(_draftGuestNeeds), ReadConflicts(_draftGuestConflicts)))
-        : Task.CompletedTask;
+    private Task SaveGuestAsync() => ApplyDialogAsync(() =>
+    {
+        var needs = FilledNeeds(_draftGuestNeeds);
+        var conflicts = ReadConflicts(_draftGuestConflicts);
+        return _dialogGuest is { } guest
+            ? Plans.EditGuestAsync(guest.Id, _draftName, _draftAppearance, needs, conflicts)
+            : Plans.AddGuestAsync(_draftName, _draftAppearance, needs, conflicts);
+    });
 
     private Task ConfirmDeleteAsync()
     {
