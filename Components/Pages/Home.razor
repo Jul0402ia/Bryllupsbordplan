@@ -107,11 +107,19 @@
                     <div class="legend">
                         <span><i class="legend-free" aria-hidden="true"></i> Ledig stol</span>
                         <span><i class="legend-occupied" aria-hidden="true"></i> Placeret gæst</span>
+                        @if (_plan.Guests.Any(guest => guest.IsPlaced && guest.Needs.Count > 0))
+                        {
+                            <span><i class="need-marker" aria-hidden="true">!</i> Særlige behov</span>
+                        }
                     </div>
                     @if (SelectedGuest is { } selected)
                     {
                         <div class="selection-hint" role="status">
                             <span>Vælg en stol til <strong>@selected.Name</strong></span>
+                            @if (selected.Needs.Count > 0)
+                            {
+                                <span class="guest-needs-text">Særlige behov: @string.Join(", ", selected.Needs)</span>
+                            }
                             <button type="button" class="icon-button" aria-label="Fravælg gæst" title="Fravælg gæst"
                                     @onclick="() => _selectedGuestId = null"><Icon Name="close" Size="15" /></button>
                         </div>
@@ -195,6 +203,7 @@
                     <strong>Vælg emoji</strong>
                     <Icon Name="edit" Size="17" />
                 </button>
+                <GuestNeedsEditor OptionsId="new-guest-need-options" Draft="_newGuestNeeds" Options="_plan.GuestNeeds" Disabled="Disabled" />
                 @if (_guestFormError is not null)
                 {
                     <p class="inline-error" role="alert">@_guestFormError</p>
@@ -439,6 +448,7 @@
             <form class="editor" @onsubmit="SaveGuestAsync" @onsubmit:preventDefault novalidate>
                 <label for="edit-guest-name">Gæstens navn</label>
                 <input id="edit-guest-name" @bind="_draftName" @bind:event="oninput" autofocus />
+                <GuestNeedsEditor OptionsId="edit-guest-need-options" Draft="_draftGuestNeeds" Options="_plan.GuestNeeds" Disabled="_busy" />
                 <GuestAvatarPicker @bind-Appearance="_draftAppearance" />
                 @if (_dialogError is not null)
                 {

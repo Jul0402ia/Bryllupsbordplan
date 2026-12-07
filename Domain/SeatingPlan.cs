@@ -2,7 +2,8 @@ namespace Bryllupsbordplan.Domain;
 
 public sealed class SeatingPlan(
     IEnumerable<PlanTable> tables, IEnumerable<Guest> guests, IEnumerable<TableLink>? links = null,
-    PlanRoom? room = null, IEnumerable<RoomDecoration>? decorations = null)
+    PlanRoom? room = null, IEnumerable<RoomDecoration>? decorations = null,
+    IEnumerable<GuestNeed>? needs = null, IEnumerable<GuestNeedAssignment>? needAssignments = null)
 {
     public const int MaxTables = 20;
     public const int MaxSeatsPerTable = 20;
@@ -12,6 +13,12 @@ public sealed class SeatingPlan(
     private readonly List<TableLink> _links = [.. links ?? []];
     private readonly PlanRoom _room = room ?? new();
     private readonly List<RoomDecoration> _decorations = [.. decorations ?? []];
+
+    private readonly Dictionary<string, GuestNeed> _needs = (needs ?? []).ToDictionary(need => need.Key);
+    private readonly HashSet<GuestNeedAssignment> _needAssignments = [.. needAssignments ?? []];
+
+    public IReadOnlyCollection<GuestNeed> Needs => _needs.Values;
+    public IReadOnlyCollection<GuestNeedAssignment> NeedAssignments => _needAssignments;
 
     public IReadOnlyList<PlanTable> Tables => _tables;
     public IReadOnlyList<Guest> Guests => _guests;
@@ -269,13 +276,41 @@ public sealed class SeatingPlan(
         _tables.Remove(table);
     }
 
-    public void AddGuest(string rawName, GuestAppearance appearance = default) =>
-        _guests.Add(new Guest(UniqueGuestName(rawName), appearance));
+    public void AddGuest(string rawName, GuestAppearance appearance = default, IReadOnlyList<string>? needs = null)
+    {
+        var guest = new Guest(UniqueGuestName(rawName), appearance);
+        SetGuestNeeds(guest.Id, ParseNeeds(needs ?? []));
+        _guests.Add(guest);
+    }
 
-    public void EditGuest(Guid id, string rawName, GuestAppearance appearance) =>
-        FindGuest(id).Edit(UniqueGuestName(rawName, id), appearance);
+    public void EditGuest(Guid id, string rawName, GuestAppearance appearance, IReadOnlyList<string>? needs = null)
+    {
+        var guest = FindGuest(id);
+        var name = UniqueGuestName(rawName, id);
+        var parsedNeeds = needs is null ? null : ParseNeeds(needs);
+        guest.Edit(name, appearance);
+        if (parsedNeeds is not null)
+            SetGuestNeeds(id, parsedNeeds);
+    }
 
-    public void DeleteGuest(Guid id) => _guests.Remove(FindGuest(id));
+    public void DeleteGuest(Guid id)
+    {
+        _guests.Remove(FindGuest(id));
+        _needAssignments.RemoveWhere(assignment => assignment.GuestId == id);
+    }
+
+    private static GuestNeed[] ParseNeeds(IReadOnlyList<string> labels) =>
+        labels.Select(label => new GuestNeed(PlanNames.Need(label))).ToArray();
+
+    private void SetGuestNeeds(Guid guestId, IReadOnlyList<GuestNeed> needs)
+    {
+        _needAssignments.RemoveWhere(assignment => assignment.GuestId == guestId);
+        foreach (var need in needs)
+        {
+            _needs.TryAdd(need.Key, need);
+            _needAssignments.Add(new GuestNeedAssignment(guestId, need.Key));
+        }
+    }
 
     public void RemovePlacement(Guid guestId) => FindGuest(guestId).Assign(null);
 

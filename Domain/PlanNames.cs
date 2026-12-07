@@ -39,6 +39,9 @@ internal static partial class PlanNames
         return name;
     }
 
+    internal static string Need(string input) =>
+        Clean(input, 100, "Skriv et særligt behov på 1–100 tegn.");
+
     internal static string Key(string name) => name.ToUpperInvariant().Normalize();
 
     private static string Clean(string input, int limit, string message)

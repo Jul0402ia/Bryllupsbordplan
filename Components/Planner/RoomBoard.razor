@@ -79,6 +79,10 @@
                                         @if (seat.Guest is { } guest)
                                         {
                                             <Avatar Appearance="guest.Appearance" />
+                                            @if (guest.Needs.Count > 0)
+                                            {
+                                                <span class="seat-need-marker" aria-hidden="true">!</span>
+                                            }
                                             <span class="seat-number-badge">@seat.Number</span>
                                             <span class="seated-guest-name" data-seat-name aria-hidden="true">@guest.Name</span>
                                         }
@@ -125,6 +129,11 @@
         $"--chair-x:{Number(seat.Position.X)}px;--chair-y:{Number(seat.Position.Y)}px";
     private string SeatClass(SeatView seat) => seat.Guest is null ? "seat-button seat-free" :
         seat.Guest.Id == SelectedGuestId ? "seat-button seat-occupied guest-selected" : "seat-button seat-occupied";
-    private static string SeatLabel(TableView table, SeatView seat) =>
-        $"{table.Name}, stol {seat.Number} · {seat.Guest?.Name ?? "Ledig"}";
+    private static string SeatLabel(TableView table, SeatView seat)
+    {
+        var label = $"{table.Name}, stol {seat.Number} · {seat.Guest?.Name ?? "Ledig"}";
+        return seat.Guest is { Needs.Count: > 0 } guest
+            ? $"{label}. Særlige behov: {string.Join(", ", guest.Needs)}"
+            : label;
+    }
 }

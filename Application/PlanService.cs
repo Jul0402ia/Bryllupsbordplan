@@ -58,11 +58,11 @@ public sealed class PlanService(IPlanStore store)
     public Task<PlanSnapshot> DeleteTableAsync(Guid tableId) =>
         ChangeAsync(plan => plan.DeleteTable(tableId));
 
-    public Task<PlanSnapshot> AddGuestAsync(string name, GuestAppearance appearance = default) =>
-        ChangeAsync(plan => plan.AddGuest(name, appearance));
+    public Task<PlanSnapshot> AddGuestAsync(string name, GuestAppearance appearance = default, IReadOnlyList<string>? needs = null) =>
+        ChangeAsync(plan => plan.AddGuest(name, appearance, needs));
 
-    public Task<PlanSnapshot> EditGuestAsync(Guid guestId, string name, GuestAppearance appearance) =>
-        ChangeAsync(plan => plan.EditGuest(guestId, name, appearance));
+    public Task<PlanSnapshot> EditGuestAsync(Guid guestId, string name, GuestAppearance appearance, IReadOnlyList<string>? needs = null) =>
+        ChangeAsync(plan => plan.EditGuest(guestId, name, appearance, needs));
 
     public Task<PlanSnapshot> DeleteGuestAsync(Guid guestId) =>
         ChangeAsync(plan => plan.DeleteGuest(guestId));

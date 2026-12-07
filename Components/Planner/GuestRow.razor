@@ -7,6 +7,10 @@
         <span class="guest-info">
             <strong>@Guest.Name</strong>
             <span>@(Guest.IsPlaced ? $"{Guest.TableName} · Stol {Guest.SeatNumber}" : "Ikke placeret")</span>
+            @if (Guest.Needs.Count > 0)
+            {
+                <span class="guest-needs-text">Særlige behov: @string.Join(", ", Guest.Needs)</span>
+            }
         </span>
     </button>
     <div class="row-actions">
@@ -29,7 +33,10 @@
     [Parameter] public EventCallback<GuestView> Edit { get; set; }
     [Parameter] public EventCallback<GuestView> Delete { get; set; }
 
-    private string Label => Guest.IsPlaced
+    private string PlacementLabel => Guest.IsPlaced
         ? $"{Guest.Name}, placeret ved {Guest.TableName}, stol {Guest.SeatNumber}"
         : $"{Guest.Name}, ikke placeret";
+
+    private string Label => Guest.Needs.Count == 0 ? PlacementLabel
+        : $"{PlacementLabel}. Særlige behov: {string.Join(", ", Guest.Needs)}";
 }

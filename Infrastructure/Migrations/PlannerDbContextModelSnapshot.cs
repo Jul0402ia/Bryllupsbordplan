@@ -50,6 +50,35 @@ namespace Bryllupsbordplan.Infrastructure.Migrations
                     b.ToTable("Guests");
                 });
 
+            modelBuilder.Entity("Bryllupsbordplan.Domain.GuestNeed", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("GuestNeeds");
+                });
+
+            modelBuilder.Entity("Bryllupsbordplan.Domain.GuestNeedAssignment", b =>
+                {
+                    b.Property<Guid>("GuestId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NeedKey")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("GuestId", "NeedKey");
+
+                    b.HasIndex("NeedKey");
+
+                    b.ToTable("GuestNeedAssignments");
+                });
+
             modelBuilder.Entity("Bryllupsbordplan.Domain.PlanRoom", b =>
                 {
                     b.Property<int>("Id")
@@ -197,6 +226,21 @@ namespace Bryllupsbordplan.Infrastructure.Migrations
                         .WithOne()
                         .HasForeignKey("Bryllupsbordplan.Domain.Guest", "SeatId")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Bryllupsbordplan.Domain.GuestNeedAssignment", b =>
+                {
+                    b.HasOne("Bryllupsbordplan.Domain.Guest", null)
+                        .WithMany()
+                        .HasForeignKey("GuestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Bryllupsbordplan.Domain.GuestNeed", null)
+                        .WithMany()
+                        .HasForeignKey("NeedKey")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Bryllupsbordplan.Domain.Seat", b =>

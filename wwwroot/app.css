@@ -557,3 +557,18 @@ input::placeholder { color: #71685a; opacity: 1; }
     .room-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-content: normal; }
     .room-actions .floor-picker { grid-column: 1 / -1; justify-self: start; }
 }
+
+.guest-needs-editor { min-inline-size: 0; margin: 10px 0 0; padding: 0; border: 0; }
+.guest-needs-editor legend { margin-bottom: 6px; font-size: .875rem; font-weight: 750; }
+.guest-needs-editor legend span { font-weight: 400; }
+.guest-need-row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.guest-need-row input { flex: 1; min-width: 0; }
+.guest-needs-text { overflow-wrap: anywhere; }
+.seat-need-marker, .legend .need-marker {
+    display: inline-grid; place-items: center; width: 16px; height: 16px;
+    border-radius: 50%; background: #754322; color: white; font: 700 11px/1 system-ui;
+}
+.seat-need-marker { position: absolute; z-index: 1; inset: -5px -5px auto auto; pointer-events: none; }
+.table-needs { margin-top: 8px; overflow-wrap: anywhere; font-size: .875rem; }
+.table-needs p, .table-needs ul { margin-block: 4px 0; }
+.table-needs ul { padding-inline-start: 20px; }

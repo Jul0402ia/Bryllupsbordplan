@@ -1,0 +1,34 @@
+<fieldset class="guest-needs-editor" disabled="@Disabled">
+    <legend>Særlige behov <span>(valgfrit)</span></legend>
+    @if (Draft.Count > 0 && Options.Count > 0)
+    {
+        <datalist id="@OptionsId">
+            @foreach (var option in Options)
+            {
+                <option value="@option"></option>
+            }
+        </datalist>
+    }
+    @for (int index = 0; index < Draft.Count; index++)
+    {
+        int row = index;
+        <div class="guest-need-row">
+            <input type="text" list="@OptionsId" autocomplete="off" placeholder="Vælg eller skriv et behov"
+                   aria-label="Særligt behov @(row + 1)" @bind="Draft[row]" @bind:event="oninput" />
+            <button type="button" class="icon-button" aria-label="Fjern særligt behov @(row + 1)"
+                    title="Fjern behov" @onclick="() => Draft.RemoveAt(row)">
+                <Icon Name="close" Size="16" />
+            </button>
+        </div>
+    }
+    <button type="button" class="button button-secondary" @onclick='() => Draft.Add("")'>
+        <Icon Name="plus" Size="16" /> Tilføj behov
+    </button>
+</fieldset>
+
+@code {
+    [Parameter, EditorRequired] public string OptionsId { get; set; } = "";
+    [Parameter, EditorRequired] public List<string> Draft { get; set; } = default!;
+    [Parameter, EditorRequired] public IReadOnlyList<string> Options { get; set; } = [];
+    [Parameter] public bool Disabled { get; set; }
+}
