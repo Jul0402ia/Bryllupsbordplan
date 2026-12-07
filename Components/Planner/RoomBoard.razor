@@ -78,10 +78,20 @@
                                             style="@SeatStyle(seat)" @onclick="() => PickSeat.InvokeAsync(seat)">
                                         @if (seat.Guest is { } guest)
                                         {
-                                            <Avatar Appearance="guest.Appearance" />
                                             @if (guest.Needs.Count > 0)
                                             {
+                                                <span class="seat-portrait-with-needs" style="--need-count:@guest.Needs.Count" aria-hidden="true">
+                                                    <Avatar Appearance="guest.Appearance" />
+                                                    @for (int ring = 1; ring <= guest.Needs.Count; ring++)
+                                                    {
+                                                        <span class="seat-need-ring" style="--need-ring-index:@ring"></span>
+                                                    }
+                                                </span>
                                                 <span class="seat-need-marker" aria-hidden="true">!</span>
+                                            }
+                                            else
+                                            {
+                                                <Avatar Appearance="guest.Appearance" />
                                             }
                                             <span class="seat-number-badge">@seat.Number</span>
                                             <span class="seated-guest-name" data-seat-name aria-hidden="true">@guest.Name</span>

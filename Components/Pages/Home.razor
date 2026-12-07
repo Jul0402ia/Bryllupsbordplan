@@ -203,7 +203,7 @@
                     <strong>Vælg emoji</strong>
                     <Icon Name="edit" Size="17" />
                 </button>
-                <GuestNeedsEditor OptionsId="new-guest-need-options" Draft="_newGuestNeeds" Options="_plan.GuestNeeds" Disabled="Disabled" />
+                <GuestNeedsEditor Draft="_newGuestNeeds" Options="_plan.GuestNeeds" Disabled="Disabled" />
                 @if (_guestFormError is not null)
                 {
                     <p class="inline-error" role="alert">@_guestFormError</p>
@@ -260,6 +260,48 @@
                         {
                             <GuestRow @key="guest.Id" Guest="guest" Disabled="Disabled" Selected="@(_selectedGuestId == guest.Id)"
                                       Pick="PickGuest" Edit="OpenEditGuest" Delete="OpenDeleteGuest" />
+                        }
+                    </ul>
+                }
+            </section>
+            <section class="guest-needs-section" aria-labelledby="guest-needs-heading">
+                <div class="list-heading">
+                    <h3 id="guest-needs-heading">Gæster med særlige behov</h3>
+                </div>
+                @if (_plan.GuestNeeds.Count > 0)
+                {
+                    <label for="guest-need-filter">Filtrér efter behov</label>
+                    <select id="guest-need-filter" class="need-select" @bind="_guestNeedFilter">
+                        <option value="">Alle behov</option>
+                        @foreach (var need in _plan.GuestNeeds)
+                        {
+                            <option value="@need">@need</option>
+                        }
+                    </select>
+                }
+                @{
+                    var guestsWithNeeds = _plan.Guests.Where(guest => guest.Needs.Count > 0
+                        && (_guestNeedFilter.Length == 0 || guest.Needs.Contains(_guestNeedFilter))).ToArray();
+                }
+                @if (guestsWithNeeds.Length == 0)
+                {
+                    <p class="placed-empty">@(_guestNeedFilter.Length == 0
+                        ? "Ingen gæster har registrerede særlige behov."
+                        : "Ingen gæster har det valgte behov.")</p>
+                }
+                else
+                {
+                    <ul class="guest-list placed-list" aria-label="Gæster med særlige behov">
+                        @foreach (var guest in guestsWithNeeds)
+                        {
+                            <li class="guest-needs-summary" @key="guest.Id">
+                                <Avatar Appearance="guest.Appearance" />
+                                <div class="guest-info">
+                                    <strong>@guest.Name</strong>
+                                    <span>@(guest.IsPlaced ? $"{guest.TableName} · Stol {guest.SeatNumber}" : "Ikke placeret")</span>
+                                    <span>@string.Join(", ", guest.Needs)</span>
+                                </div>
+                            </li>
                         }
                     </ul>
                 }
@@ -448,7 +490,7 @@
             <form class="editor" @onsubmit="SaveGuestAsync" @onsubmit:preventDefault novalidate>
                 <label for="edit-guest-name">Gæstens navn</label>
                 <input id="edit-guest-name" @bind="_draftName" @bind:event="oninput" autofocus />
-                <GuestNeedsEditor OptionsId="edit-guest-need-options" Draft="_draftGuestNeeds" Options="_plan.GuestNeeds" Disabled="_busy" />
+                <GuestNeedsEditor Draft="_draftGuestNeeds" Options="_plan.GuestNeeds" Disabled="_busy" />
                 <GuestAvatarPicker @bind-Appearance="_draftAppearance" />
                 @if (_dialogError is not null)
                 {
