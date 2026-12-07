@@ -30,6 +30,7 @@ public partial class Home : IAsyncDisposable
     private string _newGuestName = "";
     private GuestAppearance _newGuestAppearance;
     private readonly List<string> _newGuestNeeds = [];
+    private string _guestNeedFilter = "";
     private List<string> _draftGuestNeeds = [];
     private string? _guestFormError;
     private string? _notice;
