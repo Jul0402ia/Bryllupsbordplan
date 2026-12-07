@@ -213,6 +213,9 @@ namespace Bryllupsbordplan.Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("TEXT");
 
+                    b.Property<double?>("EdgeAngle")
+                        .HasColumnType("REAL");
+
                     b.Property<int>("Number")
                         .HasColumnType("INTEGER");
 

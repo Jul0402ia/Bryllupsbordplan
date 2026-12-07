@@ -102,7 +102,7 @@
                 <RoomBoard Groups="_plan.Groups" Floor="_plan.Floor" Decorations="_plan.Decorations" Disabled="Disabled"
                            RotateDecoration="RotateDecorationAsync" EditDecorationSize="OpenDecorationSize" DeleteDecoration="DeleteDecorationAsync" SelectedGuestId="_selectedGuestId"
                            EditTable="OpenEditTable" DeleteTable="OpenDeleteTable" RotateTable="RotateTableAsync"
-                           SplitConnection="SplitTablesAsync" PickSeat="PickSeatAsync" />
+                           SplitConnection="SplitTablesAsync" PickSeat="PickSeatAsync" ChairTableId="_chairTableId" MoveChairs="BeginChairMovement" />
                 <div class="room-footer">
                     <div class="legend">
                         <span><i class="legend-free" aria-hidden="true"></i> Ledig stol</span>
@@ -122,6 +122,13 @@
                             }
                             <button type="button" class="icon-button" aria-label="Fravælg gæst" title="Fravælg gæst"
                                     @onclick="() => _selectedGuestId = null"><Icon Name="close" Size="15" /></button>
+                        </div>
+                    }
+                    @if (ChairTable is { } chairTable)
+                    {
+                        <div class="connection-adjustment">
+                            <span id="chair-movement-hint" role="status">Flyt stole ved <strong>@chairTable.Name</strong>. Træk langs kanten, eller brug venstre og højre piletast på en stol.</span>
+                            <button type="button" class="button button-secondary" @onclick="EndChairMovement">Færdig</button>
                         </div>
                     }
                     <div class="connection-adjustment" data-connection-adjustment hidden>

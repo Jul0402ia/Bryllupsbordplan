@@ -40,6 +40,9 @@ public sealed class PlanService(IPlanStore store)
     public Task<PlanSnapshot> MoveTableAsync(Guid tableId, double x, double y) =>
         ChangeAsync(plan => plan.MoveTable(tableId, new RoomPoint(x, y)));
 
+    public Task<PlanSnapshot> MoveChairAsync(Guid tableId, Guid seatId, int steps) =>
+        ChangeAsync(plan => plan.MoveChair(tableId, seatId, steps));
+
     public Task<PlanSnapshot> RotateTableAsync(Guid tableId) =>
         ChangeAsync(plan => plan.RotateTable(tableId));
 

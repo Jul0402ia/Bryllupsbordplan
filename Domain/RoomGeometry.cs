@@ -20,9 +20,10 @@ public readonly record struct TableSize(int LengthCm, int WidthCm);
 public enum TableSide { Top, Right, Bottom, Left }
 
 public sealed record FurnitureLayout(
-    double Width, double Height, double HalfWidth, double HalfHeight, IReadOnlyList<RoomPoint> Chairs);
+    double Width, double Height, double HalfWidth, double HalfHeight, IReadOnlyList<RoomPoint> Chairs,
+    IReadOnlyList<double>? ChairAngles = null);
 
-public static class RoomGeometry
+public static partial class RoomGeometry
 {
     public const int Width = 1280;
     public const int Height = 800;
@@ -65,14 +66,8 @@ public static class RoomGeometry
 
         if (shape == TableShape.Round)
         {
-            double radius = Math.Max(53, 56 + (capacity - 8) * 4.5);
-            double orbit = radius + offset;
-            var chairs = Enumerable.Range(0, capacity).Select(index =>
-            {
-                double angle = index * (2 * Math.PI / capacity) - Math.PI / 2;
-                return new RoomPoint(orbit * Math.Cos(angle), orbit * Math.Sin(angle));
-            }).ToArray();
-            return new(radius * 2, radius * 2, orbit + clearance, orbit + clearance, chairs);
+            double diameter = 2 * Math.Max(53, 56 + (capacity - 8) * 4.5);
+            return CurvedLayout(diameter, diameter, RoundAngles(capacity));
         }
 
         // Clockwise indices: top, right, bottom, left. Alternate opposing sides when adding seats.
@@ -137,21 +132,20 @@ public static class RoomGeometry
     }
 
     internal static FurnitureLayout Layout(
-        TableShape shape, int seats, TableSize? size, int rotation, int seatSpacingCm)
+        TableShape shape, IReadOnlyList<Seat> seats, TableSize? size, int rotation, int seatSpacingCm, bool useSavedAngles = true)
     {
-        var layout = size is { } measured ? MeasuredLayout(shape, measured, seats, seatSpacingCm) : Create(shape, seats);
+        var layout = size is { } measured
+            ? MeasuredLayout(shape, measured, seats.Count, seatSpacingCm) : Create(shape, seats.Count);
+        if (useSavedAngles && layout.ChairAngles is { } angles && seats.Any(seat => seat.EdgeAngle.HasValue))
+            layout = CurvedLayout(layout.Width, layout.Height,
+                seats.Select((seat, index) => seat.EdgeAngle ?? angles[index]).ToArray());
         if (rotation == 0)
             return layout;
 
-        var chairs = layout.Chairs.Select(point => rotation switch
-        {
-            1 => point.TurnRight(),
-            2 => new RoomPoint(-point.X, -point.Y),
-            _ => new RoomPoint(point.Y, -point.X)
-        }).ToArray();
+        var chairs = layout.Chairs.Select(point => RotatePoint(point, rotation)).ToArray();
         return rotation == 2
             ? layout with { Chairs = chairs }
-            : new(layout.Height, layout.Width, layout.HalfHeight, layout.HalfWidth, chairs);
+            : new(layout.Height, layout.Width, layout.HalfHeight, layout.HalfWidth, chairs, layout.ChairAngles);
     }
 
     private static void ValidateSize(TableShape shape, TableSize size)
@@ -169,15 +163,7 @@ public static class RoomGeometry
         if (shape == TableShape.Oval)
             return OvalLayout(width, height, seats);
         if (shape == TableShape.Round)
-        {
-            double orbit = width / 2 + ChairOffset;
-            var chairs = Enumerable.Range(0, seats).Select(index =>
-            {
-                double angle = index * (2 * Math.PI / seats) - Math.PI / 2;
-                return new RoomPoint(orbit * Math.Cos(angle), orbit * Math.Sin(angle));
-            }).ToArray();
-            return new(width, height, orbit + ChairClearance, orbit + ChairClearance, chairs);
-        }
+            return CurvedLayout(width, height, RoundAngles(seats));
 
         int[] limits = [size.LengthCm / seatSpacingCm, size.WidthCm / seatSpacingCm,
             size.LengthCm / seatSpacingCm, size.WidthCm / seatSpacingCm];
@@ -226,10 +212,10 @@ public static class RoomGeometry
         double a = width / 2;
         double b = height / 2;
         double[] lengths = EllipseArcLengths(a, b);
-        var chairs = new RoomPoint[seats];
+        var angles = new double[seats];
         for (int index = 0; index < seats; index++)
         {
-            // Space chairs by distance along the edge, then offset them along its outward normal.
+            // Space the chairs by distance along the edge.
             double distance = lengths[^1] * index / seats;
             int segment = Array.BinarySearch(lengths, distance);
             double angle;
@@ -242,17 +228,8 @@ public static class RoomGeometry
                 angle = (end - 1 + fraction) * EllipseStep;
             }
 
-            double x = Math.Sin(angle);
-            double y = -Math.Cos(angle);
-            double normalX = x / a;
-            double normalY = y / b;
-            double normalLength = Math.Sqrt(normalX * normalX + normalY * normalY);
-            chairs[index] = new(a * x + ChairOffset * normalX / normalLength,
-                b * y + ChairOffset * normalY / normalLength);
+            angles[index] = angle;
         }
-
-        double halfWidth = Math.Max(a, chairs.Max(point => Math.Abs(point.X)) + ChairClearance);
-        double halfHeight = Math.Max(b, chairs.Max(point => Math.Abs(point.Y)) + ChairClearance);
-        return new(width, height, halfWidth, halfHeight, chairs);
+        return CurvedLayout(width, height, angles);
     }
 }

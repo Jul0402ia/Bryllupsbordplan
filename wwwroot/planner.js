@@ -47,7 +47,7 @@ export function initialize(workspace, server) {
         if (event.button !== 0 || drag || pending)
             return;
 
-        const source = event.target.closest("[data-drag-guest], [data-room-item-source], [data-resize-decoration]");
+        const source = event.target.closest("[data-chair-path], [data-drag-guest], [data-room-item-source], [data-resize-decoration]");
         if (!source || source.disabled || source.getAttribute("aria-disabled") === "true")
             return;
 
@@ -62,6 +62,7 @@ export function initialize(workspace, server) {
             pointerId: event.pointerId,
             startX: event.clientX,
             startY: event.clientY,
+            chairPath: source.dataset.chairPath ? JSON.parse(source.dataset.chairPath) : null,
             guestId: source.dataset.dragGuest,
             item,
             decoration,
@@ -82,7 +83,9 @@ export function initialize(workspace, server) {
         closeRoomItemActions();
         workspace.setPointerCapture(event.pointerId);
 
-        if (drag.guestId) {
+        if (drag.chairPath) {
+            drag.chairSteps = 0;
+        } else if (drag.guestId) {
             drag.ghost = document.createElement("div");
             drag.ghost.className = "drag-ghost";
             drag.ghost.setAttribute("aria-hidden", "true");
@@ -103,7 +106,7 @@ export function initialize(workspace, server) {
 
     function getDropTarget(event) {
         const underPointer = document.elementFromPoint(event.clientX, event.clientY);
-        const target = underPointer?.closest("[data-seat-id], [data-drop-unplaced]");
+        const target = underPointer?.closest("[data-seat-id]:not([data-chair-path]), [data-drop-unplaced]");
         return target && workspace.contains(target) ? target : null;
     }
 
@@ -142,7 +145,9 @@ export function initialize(workspace, server) {
         }
 
         event.preventDefault();
-        if (drag.guestId) {
+        if (drag.chairPath) {
+            previewChair(drag, x, y);
+        } else if (drag.guestId) {
             drag.ghost.style.transform = `translate(${event.clientX + 14}px, ${event.clientY + 13}px)`;
             highlight(getDropTarget(event));
         } else {
@@ -167,6 +172,37 @@ export function initialize(workspace, server) {
             else
                 showItemPosition(drag.item, position);
         }
+    }
+
+    function previewChair(interaction, dx, dy) {
+        const { FirstStep, Positions } = interaction.chairPath;
+        const origin = Positions[-FirstStep];
+        const view = viewport.getBoundingClientRect();
+        const scale = view.width / roomWidth;
+        const x = origin.X + (dx - (view.left - interaction.viewLeft)) / scale;
+        const y = origin.Y + (dy - (view.top - interaction.viewTop)) / scale;
+        let best = -FirstStep;
+        let nearest = Infinity;
+        for (const [index, point] of Positions.entries()) {
+            const distance = (point.X - x) ** 2 + (point.Y - y) ** 2;
+            if (distance < nearest) {
+                best = index;
+                nearest = distance;
+            }
+        }
+        interaction.chairSteps = FirstStep + best;
+        interaction.source.style.setProperty("--chair-preview-x", `${Positions[best].X}px`);
+        interaction.source.style.setProperty("--chair-preview-y", `${Positions[best].Y}px`);
+    }
+
+    function clearChairPreview(seat) {
+        seat.style.removeProperty("--chair-preview-x");
+        seat.style.removeProperty("--chair-preview-y");
+    }
+
+    function moveChair(seat, steps) {
+        const tableId = seat.closest("[data-table-piece]").dataset.tableId;
+        return commit("MoveChair", tableId, seat.dataset.seatId, steps);
     }
 
     function updateSnap(interaction, snap) {
@@ -270,7 +306,11 @@ export function initialize(workspace, server) {
         if (!completed?.started)
             return;
 
-        if (completed.guestId) {
+        if (completed.chairPath) {
+            if (completed.chairSteps)
+                await moveChair(completed.source, completed.chairSteps);
+            clearChairPreview(completed.source);
+        } else if (completed.guestId) {
             await commit("DropGuest", completed.guestId, target?.dataset.seatId ?? null,
                 target?.hasAttribute("data-drop-unplaced") ?? false);
         } else if (completed.resize) {
@@ -319,6 +359,8 @@ export function initialize(workspace, server) {
         const canceled = clearDrag();
         if (canceled?.connection)
             endConnectionAdjustment();
+        else if (canceled?.started && canceled.chairPath)
+            clearChairPreview(canceled.source);
         else if (canceled?.started && canceled.resize)
             clearResizePreview(canceled.item);
         else if (canceled?.started && !canceled.guestId)
@@ -364,6 +406,14 @@ export function initialize(workspace, server) {
         if (event.key === "Escape" && (drag?.started || connection)) {
             cancelDrag();
             endConnectionAdjustment();
+            return;
+        }
+
+        const chair = event.target.closest("[data-chair-path]");
+        if (chair && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+            event.preventDefault();
+            if (!chair.disabled && !pending && !drag)
+                void moveChair(chair, event.key === "ArrowRight" ? 4 : -4);
             return;
         }
 

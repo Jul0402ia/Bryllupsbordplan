@@ -227,12 +227,14 @@ ul { padding: 0; margin: 0; list-style: none; }
     padding: 1px 7px; background: var(--table-inlay); line-height: 1.25; white-space: nowrap;
 }
 .seat-button {
-    position: absolute; z-index: 2; top: var(--chair-y); left: var(--chair-x);
+    position: absolute; z-index: 2; top: var(--chair-preview-y, var(--chair-y)); left: var(--chair-preview-x, var(--chair-x));
     width: 38px; height: 38px; padding: 0; transform: translate(-50%, -50%);
     display: grid; place-items: center; pointer-events: auto; border: 1.5px solid #ad8d65;
     color: #614d37; border-radius: 50%; background: #f0dfc7; box-shadow: 0 2px 3px #5c483725;
     touch-action: none; user-select: none;
 }
+.seat-button[data-chair-path] { outline: 2px dashed #754322; outline-offset: 2px; cursor: grab; }
+.seat-button[data-chair-path]:focus-visible { outline-style: solid; }
 .seat-back { position: absolute; inset: 3px; border-radius: 50%; border: 1px solid #fff9ee; }
 .seat-number { position: relative; line-height: 1; font-weight: 800; font-size: 16px; }
 .seat-occupied { background: #dce4d1; border-color: #6f8663; cursor: grab; }
