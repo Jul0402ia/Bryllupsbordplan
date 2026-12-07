@@ -25,8 +25,6 @@ public sealed record FurnitureLayout(
 
 public static partial class RoomGeometry
 {
-    public const int Width = 1280;
-    public const int Height = 800;
     public const int ChairSize = 38;
     public const int MinimumSeatSpacingCm = 80;
     private const int ChairOffset = 31;
@@ -37,23 +35,26 @@ public static partial class RoomGeometry
     internal static bool HasTwoDimensions(TableShape shape) => shape is TableShape.Rectangle or TableShape.Oval;
     private const int ChairClearance = ChairSize / 2 + 4;
 
-    public static RoomPoint StartingPosition(int tableCount) =>
-        new(148 + (tableCount % 5) * 246, 115 + (tableCount / 5) * 190);
+    public static RoomPoint StartingPosition(int tableCount, RoomSize room)
+    {
+        int columns = Math.Max(1, (room.Width - 148) / 246 + 1);
+        return new(148 + (tableCount % columns) * 246, 115 + (tableCount / columns) * 190);
+    }
 
-    public static RoomPoint Fit(RoomPoint position, FurnitureLayout layout) =>
-        Fit(position, layout.HalfWidth, layout.HalfHeight);
+    internal static RoomPoint Fit(RoomPoint position, FurnitureLayout layout, RoomSize room) =>
+        Fit(position, layout.HalfWidth, layout.HalfHeight, room);
 
-    internal static RoomPoint Fit(RoomPoint position, double halfWidth, double halfHeight)
+    internal static RoomPoint Fit(RoomPoint position, double halfWidth, double halfHeight, RoomSize room)
     {
         if (!double.IsFinite(position.X) || !double.IsFinite(position.Y))
             throw new PlanRuleException("Placeringen skal være inden for lokalet.");
 
-        if (halfWidth * 2 > Width || halfHeight * 2 > Height)
+        if (halfWidth * 2 > room.Width || halfHeight * 2 > room.Depth)
             throw new PlanRuleException("Møblet eller gruppen er for stor til lokalet.");
 
         return new(
-            Math.Clamp(position.X, halfWidth, Width - halfWidth),
-            Math.Clamp(position.Y, halfHeight, Height - halfHeight));
+            Math.Clamp(position.X, halfWidth, room.Width - halfWidth),
+            Math.Clamp(position.Y, halfHeight, room.Depth - halfHeight));
     }
 
     public static FurnitureLayout Create(TableShape shape, int capacity)
@@ -150,7 +151,7 @@ public static partial class RoomGeometry
 
     private static void ValidateSize(TableShape shape, TableSize size)
     {
-        if (size.LengthCm <= 0 || size.WidthCm <= 0 || size.LengthCm > Width || size.WidthCm > Width)
+        if (size.LengthCm <= 0 || size.WidthCm <= 0 || size.LengthCm > RoomSize.MaximumSide || size.WidthCm > RoomSize.MaximumSide)
             throw new PlanRuleException("Angiv bordets mål i hele centimeter, så det kan være i lokalet.");
         if (!HasTwoDimensions(shape) && size.LengthCm != size.WidthCm)
             throw new PlanRuleException("Angiv ét mål for et rundt eller firkantet bord.");

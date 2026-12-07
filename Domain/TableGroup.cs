@@ -155,23 +155,21 @@ internal sealed class TableGroup
         return distance.X * distance.X + distance.Y * distance.Y < diameter * diameter;
     }
 
-    internal RoomPoint Fit(RoomPoint anchor)
+    internal RoomPoint Fit(RoomPoint anchor, RoomSize room)
     {
         if (!double.IsFinite(anchor.X) || !double.IsFinite(anchor.Y))
             throw new PlanRuleException("Placeringen skal være inden for lokalet.");
-        if (Bounds.Right - Bounds.Left > RoomGeometry.Width || Bounds.Bottom - Bounds.Top > RoomGeometry.Height)
+        if (Bounds.Right - Bounds.Left > room.Width || Bounds.Bottom - Bounds.Top > room.Depth)
             throw new PlanRuleException("Bordet eller gruppen er for stor til lokalet.");
 
         return new(
-            Math.Clamp(anchor.X, -Bounds.Left, RoomGeometry.Width - Bounds.Right),
-            Math.Clamp(anchor.Y, -Bounds.Top, RoomGeometry.Height - Bounds.Bottom));
+            Math.Clamp(anchor.X, -Bounds.Left, room.Width - Bounds.Right),
+            Math.Clamp(anchor.Y, -Bounds.Top, room.Depth - Bounds.Bottom));
     }
 
-    internal bool FitsAtAnchor()
-    {
-        var shift = Fit(Anchor) - Anchor;
-        return Math.Abs(shift.X) <= RoomBounds.EdgeTolerance && Math.Abs(shift.Y) <= RoomBounds.EdgeTolerance;
-    }
+    internal bool FitsAtAnchor(RoomSize room) =>
+        room.Contains(new RoomBounds(Anchor.X + Bounds.Left, Anchor.X + Bounds.Right,
+            Anchor.Y + Bounds.Top, Anchor.Y + Bounds.Bottom));
 
     internal void MoveTo(RoomPoint anchor)
     {
@@ -183,44 +181,44 @@ internal sealed class TableGroup
     internal bool SurfacesOverlap() => Tables.SelectMany((part, index) =>
         Tables.Skip(index + 1).Select(neighbor => part.Surface.Overlaps(neighbor.Surface))).Any(overlap => overlap);
 
-    internal static (RoomPoint First, RoomPoint Second) Separate(TableGroup first, TableGroup second, TableSide side)
+    internal static (RoomPoint First, RoomPoint Second) Separate(TableGroup first, TableGroup second, TableSide side, RoomSize room)
     {
         bool horizontal = side is TableSide.Left or TableSide.Right;
         bool secondIsAfter = side is TableSide.Right or TableSide.Bottom;
-        if (TrySeparate(first, second, horizontal, secondIsAfter) is { } primary)
+        if (TrySeparate(first, second, horizontal, secondIsAfter, room) is { } primary)
             return primary;
 
         bool otherAfter = horizontal ? first.Anchor.Y <= second.Anchor.Y : first.Anchor.X <= second.Anchor.X;
-        if (TrySeparate(first, second, !horizontal, otherAfter) is { } alternative)
+        if (TrySeparate(first, second, !horizontal, otherAfter, room) is { } alternative)
             return alternative;
 
         // A tightly packed plan can still be split and moved independently.
         double shift = secondIsAfter ? 108 : -108;
         var delta = horizontal ? new RoomPoint(shift, 0) : new RoomPoint(0, shift);
-        var target = second.Fit(second.Anchor + delta);
+        var target = second.Fit(second.Anchor + delta, room);
         return target != second.Anchor
             ? (first.Anchor, target)
-            : (first.Fit(first.Anchor - delta), second.Anchor);
+            : (first.Fit(first.Anchor - delta, room), second.Anchor);
     }
 
     private static (RoomPoint First, RoomPoint Second)? TrySeparate(
-        TableGroup first, TableGroup second, bool horizontal, bool secondIsAfter)
+        TableGroup first, TableGroup second, bool horizontal, bool secondIsAfter, RoomSize room)
     {
         var before = secondIsAfter ? first : second;
         var after = secondIsAfter ? second : first;
         double offset = horizontal ? before.Bounds.Right - after.Bounds.Left + 8
             : before.Bounds.Bottom - after.Bounds.Top + 8;
         double min = horizontal ? -before.Bounds.Left : -before.Bounds.Top;
-        double max = horizontal ? RoomGeometry.Width - after.Bounds.Right - offset
-            : RoomGeometry.Height - after.Bounds.Bottom - offset;
+        double max = horizontal ? room.Width - after.Bounds.Right - offset
+            : room.Depth - after.Bounds.Bottom - offset;
         if (min > max)
             return null;
 
         var beforeAnchor = before.Anchor;
         var afterAnchor = after.Anchor;
         double coordinate = Math.Clamp(horizontal ? beforeAnchor.X : beforeAnchor.Y, min, max);
-        var a = before.Fit(horizontal ? beforeAnchor with { X = coordinate } : beforeAnchor with { Y = coordinate });
-        var b = after.Fit(horizontal ? afterAnchor with { X = coordinate + offset } : afterAnchor with { Y = coordinate + offset });
+        var a = before.Fit(horizontal ? beforeAnchor with { X = coordinate } : beforeAnchor with { Y = coordinate }, room);
+        var b = after.Fit(horizontal ? afterAnchor with { X = coordinate + offset } : afterAnchor with { Y = coordinate + offset }, room);
         return secondIsAfter ? (a, b) : (b, a);
     }
 }

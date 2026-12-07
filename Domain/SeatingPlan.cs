@@ -28,11 +28,23 @@ public sealed partial class SeatingPlan(
     public IReadOnlyList<Guest> Guests => _guests;
     public IReadOnlyList<TableLink> Links => _links;
     public RoomFloor Floor => _room.Floor;
+    public RoomSize RoomSize => _room.Size;
     public IReadOnlyList<RoomDecoration> Decorations => _decorations;
     internal IEnumerable<RoomDecoration> ActiveDecorations =>
         _decorations.Where(decoration => RoomDecoration.IsAvailable(decoration.Kind));
 
     public void ChangeRoomFloor(RoomFloor floor) => _room.ChangeFloor(floor);
+
+    public void ResizeRoom(RoomSize size)
+    {
+        size.Validate();
+        if (Groups().Any(group => !group.FitsAtAnchor(size)))
+            throw new PlanRuleException("Flyt borde og stole ind i det ønskede område, før du gør rummet mindre.");
+        if (ActiveDecorations.Any(decoration => !size.Contains(decoration.Bounds)))
+            throw new PlanRuleException("Flyt dekorationerne ind i det ønskede område, før du gør rummet mindre.");
+
+        _room.Resize(size);
+    }
 
     public void AddDecoration(DecorationKind kind)
     {
@@ -42,15 +54,15 @@ public sealed partial class SeatingPlan(
         var furniture = Groups().SelectMany(group => group.Tables).Select(part =>
             RoomBounds.Around(part.Position, part.Furniture.HalfWidth, part.Furniture.HalfHeight));
         var occupied = furniture.Concat(ActiveDecorations.Select(decoration => decoration.Bounds));
-        _decorations.Add(new RoomDecoration(kind, DecorationPlacement.Find(kind, occupied)));
+        _decorations.Add(new RoomDecoration(kind, DecorationPlacement.Find(kind, occupied, RoomSize), RoomSize));
     }
 
-    public void MoveDecoration(Guid id, RoomPoint position) => FindDecoration(id).MoveTo(position);
+    public void MoveDecoration(Guid id, RoomPoint position) => FindDecoration(id).MoveTo(position, RoomSize);
 
     public void ResizeDecoration(Guid id, DecorationSize footprint, bool requireExactSize = false) =>
-        FindDecoration(id).ResizeTo(footprint, requireExactSize);
+        FindDecoration(id).ResizeTo(footprint, requireExactSize, RoomSize);
 
-    public void RotateDecoration(Guid id) => FindDecoration(id).Rotate();
+    public void RotateDecoration(Guid id) => FindDecoration(id).Rotate(RoomSize);
 
     public void DeleteDecoration(Guid id) => _decorations.Remove(FindDecoration(id));
 
@@ -74,8 +86,8 @@ public sealed partial class SeatingPlan(
         capacity = size is { } dimensions ? RoomGeometry.MeasuredSeatCount(shape, dimensions, spacing, capacity) : capacity;
         CheckCapacity(capacity);
         string name = UniqueTableName(rawName);
-        _tables.Add(new PlanTable(name, shape, capacity, RoomGeometry.StartingPosition(_tables.Count),
-            CheckColor(color), size, spacing));
+        _tables.Add(new PlanTable(name, shape, capacity, RoomGeometry.StartingPosition(_tables.Count, RoomSize),
+            CheckColor(color), size, spacing, RoomSize));
     }
 
     public void EditTable(
@@ -115,7 +127,7 @@ public sealed partial class SeatingPlan(
                 part = GroupTable.Capture(table, seats, size, spacing, useSavedAngles: false);
             }
             var resized = ResizeGroup(GroupContaining(id), part);
-            var position = resized.Fit(resized.Anchor);
+            var position = resized.Fit(resized.Anchor, RoomSize);
             if (spacing != table.SeatSpacingCm && size == table.Size && resized.Tables.Count > 1
                 && position != resized.Anchor)
                 throw new PlanRuleException("Flyt bordgruppen væk fra væggen, før du ændrer pladsbehovet.");
@@ -164,7 +176,7 @@ public sealed partial class SeatingPlan(
     {
         var group = GroupContaining(id);
         var selected = group.Tables.Single(part => part.Table.Id == id);
-        group.MoveTo(group.Fit(group.Anchor + (position - selected.Position)));
+        group.MoveTo(group.Fit(group.Anchor + (position - selected.Position), RoomSize));
     }
 
     public void RotateTable(Guid id)
@@ -172,7 +184,7 @@ public sealed partial class SeatingPlan(
         var group = GroupContaining(id);
         var pivot = group.Tables.Single(part => part.Table.Id == id).Position;
         var rotated = new TableGroup(group.Tables.Select(part => part.TurnAround(pivot)));
-        rotated.MoveTo(rotated.Fit(rotated.Anchor));
+        rotated.MoveTo(rotated.Fit(rotated.Anchor, RoomSize));
     }
 
     internal IReadOnlyList<Guest> PreviewJoin(TableJoin request) => PrepareJoin(request).Guests;
@@ -224,7 +236,7 @@ public sealed partial class SeatingPlan(
             moved.Any(part => formerNeighbors.Tables.Any(neighbor => part.Surface.Overlaps(neighbor.Surface)));
         if (group.SurfacesOverlap() || overlapsFormerNeighbor)
             throw new PlanRuleException("Der er et bord i vejen for samlingen.");
-        if (!group.FitsAtAnchor())
+        if (!group.FitsAtAnchor(RoomSize))
             throw new PlanRuleException("Der er ikke plads til samlingen ved rummets kant.");
 
         var covered = group.CoveredSeats();
@@ -243,7 +255,7 @@ public sealed partial class SeatingPlan(
         var second = CreateGroup(ConnectedTo(secondId, skipped: link));
         var side = first.Tables.Single(part => part.Table.Id == firstId).Surface
             .Contact(second.Tables.Single(part => part.Table.Id == secondId).Surface) ?? TableSide.Right;
-        var (firstPosition, secondPosition) = TableGroup.Separate(first, second, side);
+        var (firstPosition, secondPosition) = TableGroup.Separate(first, second, side, RoomSize);
 
         _links.Remove(link);
         first.MoveTo(firstPosition);

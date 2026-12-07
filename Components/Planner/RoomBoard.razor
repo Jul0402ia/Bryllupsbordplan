@@ -1,6 +1,6 @@
 <div class="room-frame">
     <div class="room-scroll" data-room-scroll>
-        <div class="room-viewport" data-room-viewport style="aspect-ratio: @RoomGeometry.Width / @RoomGeometry.Height">
+        <div class="room-viewport" data-room-viewport style="aspect-ratio: @Size.Width / @Size.Depth">
             <div class="room-floor floor-@Floor.ToString().ToLowerInvariant()" aria-hidden="true"></div>
             @if (Groups.Count == 0 && Decorations.Count == 0)
             {
@@ -19,10 +19,10 @@
                 </div>
             }
             <div class="room-space" data-room-space
-                 data-width="@RoomGeometry.Width" data-height="@RoomGeometry.Height" data-contact="@RoomBounds.MinimumContact"
+                 data-width="@Size.Width" data-height="@Size.Depth" data-contact="@RoomBounds.MinimumContact"
                  data-edge-tolerance="@Number(RoomBounds.EdgeTolerance)" data-frame-width="@TableGroup.FrameWidth"
                  data-min-decoration-side="@RoomDecoration.MinimumSideCm"
-                 style="width: @(RoomGeometry.Width)px; height: @(RoomGeometry.Height)px">
+                 style="width: @(Size.Width)px; height: @(Size.Depth)px">
                 @if (Decorations.Count > 0)
                 {
                     <span id="room-decoration-keys" hidden>Brug piletasterne til at flytte eller R til at dreje 90 grader.</span>
@@ -76,7 +76,7 @@
                                         continue;
 
                                     bool movingChair = table.Id == ChairTableId && table.Layout.ChairAngles is not null;
-                                    var path = movingChair ? RoomGeometry.GetChairPath(table.Layout, table.Position, table.Rotation, index) : null;
+                                    var path = movingChair ? RoomGeometry.GetChairPath(table.Layout, table.Position, table.Rotation, index, Size) : null;
                                     <button @key="seat.Id" type="button" disabled="@Disabled"
                                             class="@SeatClass(seat)" data-seat-id="@seat.Id"
                                             data-seat-occupied="@(seat.Guest is null ? "false" : "true")"
@@ -128,6 +128,7 @@
     [Parameter] public EventCallback<DecorationView> EditDecorationSize { get; set; }
     [Parameter] public EventCallback<Guid> RotateDecoration { get; set; }
     [Parameter] public EventCallback<Guid> DeleteDecoration { get; set; }
+    [Parameter, EditorRequired] public RoomSize Size { get; set; }
     [Parameter] public RoomFloor Floor { get; set; }
     [Parameter] public Guid? ChairTableId { get; set; }
     [Parameter] public EventCallback<Guid> MoveChairs { get; set; }

@@ -19,7 +19,7 @@ public readonly record struct DecorationSize(int Width, int Height)
 
     internal RoomBounds BoundsAt(RoomPoint position) => RoomBounds.Around(position, Width / 2.0, Height / 2.0);
 
-    internal RoomPoint Fit(RoomPoint position) => RoomGeometry.Fit(position, Width / 2.0, Height / 2.0);
+    internal RoomPoint Fit(RoomPoint position, RoomSize room) => RoomGeometry.Fit(position, Width / 2.0, Height / 2.0, room);
 }
 
 public sealed class RoomDecoration
@@ -42,30 +42,30 @@ public sealed class RoomDecoration
 
     private RoomDecoration() { }
 
-    internal RoomDecoration(DecorationKind kind, RoomPoint position)
+    internal RoomDecoration(DecorationKind kind, RoomPoint position, RoomSize room)
     {
         Id = Guid.NewGuid();
         Kind = kind;
         var size = DefaultSizeFor(kind);
         WidthCm = size.Width;
         DepthCm = size.Height;
-        MoveTo(position);
+        MoveTo(position, room);
     }
 
     internal RoomBounds Bounds => Size.Orient(Rotation).BoundsAt(new(X, Y));
 
-    internal void MoveTo(RoomPoint position)
+    internal void MoveTo(RoomPoint position, RoomSize room)
     {
-        var fitted = Size.Orient(Rotation).Fit(position);
+        var fitted = Size.Orient(Rotation).Fit(position, room);
         X = fitted.X;
         Y = fitted.Y;
     }
 
-    internal void ResizeTo(DecorationSize requestedFootprint, bool requireExactSize)
+    internal void ResizeTo(DecorationSize requestedFootprint, bool requireExactSize, RoomSize room)
     {
         var bounds = Bounds;
-        int maxWidth = MaximumSide(RoomGeometry.Width - bounds.Left);
-        int maxHeight = MaximumSide(RoomGeometry.Height - bounds.Top);
+        int maxWidth = MaximumSide(room.Width - bounds.Left);
+        int maxHeight = MaximumSide(room.Depth - bounds.Top);
         int width = Math.Clamp(requestedFootprint.Width, MinimumSideCm, maxWidth);
         int height = Math.Clamp(requestedFootprint.Height, MinimumSideCm, maxHeight);
         if (requireExactSize && (width != requestedFootprint.Width || height != requestedFootprint.Height))
@@ -78,10 +78,10 @@ public sealed class RoomDecoration
         Y = bounds.Top + height / 2.0;
     }
 
-    internal void Rotate()
+    internal void Rotate(RoomSize room)
     {
         int rotation = (Rotation + 1) % 4;
-        var fitted = Size.Orient(rotation).Fit(new(X, Y));
+        var fitted = Size.Orient(rotation).Fit(new(X, Y), room);
         Rotation = rotation;
         X = fitted.X;
         Y = fitted.Y;

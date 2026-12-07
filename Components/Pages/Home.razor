@@ -128,12 +128,16 @@
                                 aria-haspopup="dialog" @onclick="OpenDecorationPicker">
                             <Icon Name="flower" Size="17" /> Dekorationer
                         </button>
+                        <button type="button" class="button button-secondary" disabled="@Disabled"
+                                aria-haspopup="dialog" @onclick="OpenRoomSize">
+                            Rummets mål <span class="room-size-value">@RoomSizeLabel</span>
+                        </button>
                         <button class="button button-primary" type="button" disabled="@Disabled" @onclick="OpenNewTable">
                             <Icon Name="plus" Size="19" /> Tilføj bord
                         </button>
                     </div>
                 </div>
-                <RoomBoard Groups="_plan.Groups" Floor="_plan.Floor" Decorations="_plan.Decorations" Disabled="Disabled"
+                <RoomBoard Groups="_plan.Groups" Size="_plan.RoomSize" Floor="_plan.Floor" Decorations="_plan.Decorations" Disabled="Disabled"
                            RotateDecoration="RotateDecorationAsync" EditDecorationSize="OpenDecorationSize" DeleteDecoration="DeleteDecorationAsync" SelectedGuestId="_selectedGuestId"
                            EditTable="OpenEditTable" DeleteTable="OpenDeleteTable" RotateTable="RotateTableAsync"
                            SplitConnection="SplitTablesAsync" PickSeat="PickSeatAsync" ChairTableId="_chairTableId" MoveChairs="BeginChairMovement" />
@@ -431,6 +435,32 @@
             {
                 <p class="inline-error" role="alert">@_dialogError</p>
             }
+        }
+        else if (_dialog == DialogKind.EditRoomSize)
+        {
+            <form class="editor" @onsubmit="SaveRoomSizeAsync" @onsubmit:preventDefault>
+                <div class="table-measurements">
+                    <div>
+                        <label for="room-width">Bredde (m)</label>
+                        <input id="room-width" type="text" inputmode="decimal" autocomplete="off" disabled="@_busy"
+                               @bind="_draftRoomWidth" @bind:event="oninput" autofocus />
+                    </div>
+                    <div>
+                        <label for="room-depth">Længde (m)</label>
+                        <input id="room-depth" type="text" inputmode="decimal" autocomplete="off" disabled="@_busy"
+                               @bind="_draftRoomDepth" @bind:event="oninput" />
+                    </div>
+                </div>
+                <p class="field-help">Vælg mellem 1 og 60 meter pr. side. Borde, stole og dekorationer beholder deres størrelse og placering.</p>
+                @if (_dialogError is not null)
+                {
+                    <p class="inline-error" role="alert">@_dialogError</p>
+                }
+                <div class="dialog-actions">
+                    <button class="button button-secondary" type="button" disabled="@_busy" @onclick="CloseDialog">Annuller</button>
+                    <button class="button button-primary" type="submit" disabled="@_busy">Gem rummets mål</button>
+                </div>
+            </form>
         }
         else if (_dialog == DialogKind.EditDecorationSize)
         {

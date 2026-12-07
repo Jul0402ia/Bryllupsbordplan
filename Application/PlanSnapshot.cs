@@ -59,12 +59,12 @@ public sealed record DecorationView(Guid Id, DecorationKind Kind, RoomPoint Posi
 
 public sealed record PlanSnapshot(
     IReadOnlyList<TableView> Tables, IReadOnlyList<GuestView> Guests, IReadOnlyList<TableGroupView> Groups,
-    RoomFloor Floor, IReadOnlyList<DecorationView> Decorations, IReadOnlyList<GuestNeedView> GuestNeeds)
+    RoomFloor Floor, RoomSize RoomSize, IReadOnlyList<DecorationView> Decorations, IReadOnlyList<GuestNeedView> GuestNeeds)
 {
     internal static StringComparer NeedOrder { get; } = StringComparer.Create(
         System.Globalization.CultureInfo.GetCultureInfo("da-DK"), ignoreCase: true);
 
-    public static PlanSnapshot Empty { get; } = new([], [], [], RoomFloor.White, [], []);
+    public static PlanSnapshot Empty { get; } = new([], [], [], RoomFloor.White, Domain.RoomSize.Default, [], []);
 
     public PlanStatistics Statistics => new(
         Guests.Count, Guests.Count(guest => guest.IsPlaced), Tables.Count, Tables.Sum(table => table.UsableSeats));
@@ -122,7 +122,7 @@ public sealed record PlanSnapshot(
         var decorations = plan.ActiveDecorations.OrderBy(decoration => decoration.Id).Select(decoration => new DecorationView(
             decoration.Id, decoration.Kind, new(decoration.X, decoration.Y), decoration.Rotation,
             decoration.Size)).ToArray();
-        return new PlanSnapshot(ordered, guests, groups, plan.Floor, decorations,
+        return new PlanSnapshot(ordered, guests, groups, plan.Floor, plan.RoomSize, decorations,
             needsByKey.Values.OrderBy(need => need.Label, NeedOrder).ToArray());
     }
 }

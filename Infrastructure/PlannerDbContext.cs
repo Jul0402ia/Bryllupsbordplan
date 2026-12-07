@@ -20,6 +20,9 @@ public sealed class PlannerDbContext(DbContextOptions<PlannerDbContext> options)
     {
         var room = model.Entity<PlanRoom>();
         room.Property(settings => settings.Id).ValueGeneratedNever();
+        room.Ignore(settings => settings.Size);
+        room.Property(settings => settings.WidthCm).HasDefaultValue(RoomSize.DefaultWidth);
+        room.Property(settings => settings.DepthCm).HasDefaultValue(RoomSize.DefaultDepth);
         room.ToTable("RoomSettings", table => table.HasCheckConstraint("SingleRoom", "Id = 1"));
         room.HasData(new PlanRoom());
 

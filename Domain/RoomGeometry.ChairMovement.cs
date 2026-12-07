@@ -49,7 +49,7 @@ public static partial class RoomGeometry
 
     // Chair paths are relative to the table center and expressed in one-degree steps.
     // Preview and persistence use the same path, including stops at neighbors and walls.
-    internal static ChairPath GetChairPath(FurnitureLayout layout, RoomPoint position, int rotation, int index)
+    internal static ChairPath GetChairPath(FurnitureLayout layout, RoomPoint position, int rotation, int index, RoomSize room)
     {
         var angles = layout.ChairAngles!;
         double angle = angles[index];
@@ -67,8 +67,8 @@ public static partial class RoomGeometry
             {
                 var chair = RotatePoint(CurvedChair(width, height, ChairAngleAt(angle, direction * step)), rotation);
                 var center = position + chair;
-                if (center.X < ChairClearance || center.X > Width - ChairClearance
-                    || center.Y < ChairClearance || center.Y > Height - ChairClearance
+                if (center.X < ChairClearance || center.X > room.Width - ChairClearance
+                    || center.Y < ChairClearance || center.Y > room.Depth - ChairClearance
                     || otherChairs.Any(other => ChairCollision(chair, other)))
                     break;
                 points.Add(chair);

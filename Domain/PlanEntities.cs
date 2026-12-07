@@ -21,14 +21,14 @@ public sealed class PlanTable
 
     private PlanTable() { }
 
-    internal PlanTable(string name, TableShape shape, int capacity, RoomPoint position, string? color, TableSize? size, int seatSpacingCm)
+    internal PlanTable(string name, TableShape shape, int capacity, RoomPoint position, string? color, TableSize? size, int seatSpacingCm, RoomSize room)
     {
         Id = Guid.NewGuid();
         CreatedAt = DateTime.UtcNow;
         Shape = shape;
         Edit(name, color, size, seatSpacingCm);
         SetSeats(PlanSeats(capacity, new HashSet<Guid>()));
-        SetPosition(RoomGeometry.Fit(position, RoomGeometry.Layout(Shape, _seats, size, Rotation, seatSpacingCm)), Rotation);
+        SetPosition(RoomGeometry.Fit(position, RoomGeometry.Layout(Shape, _seats, size, Rotation, seatSpacingCm), room), Rotation);
     }
 
     internal void Edit(string name, string? color, TableSize? size, int seatSpacingCm)

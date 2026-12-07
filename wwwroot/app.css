@@ -632,3 +632,5 @@ input::placeholder { color: #71685a; opacity: 1; }
 }
 .plan-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .plan-toolbar .last-plan-help { flex-basis: 100%; margin-top: 0; }
+
+.room-size-value { font-size: .8125rem; font-weight: 400; white-space: nowrap; }
