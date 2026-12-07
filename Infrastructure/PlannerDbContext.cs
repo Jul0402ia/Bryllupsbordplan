@@ -12,6 +12,9 @@ public sealed class PlannerDbContext(DbContextOptions<PlannerDbContext> options)
     public DbSet<PlanRoom> RoomSettings => Set<PlanRoom>();
     public DbSet<RoomDecoration> Decorations => Set<RoomDecoration>();
 
+    public DbSet<GuestNeed> GuestNeeds => Set<GuestNeed>();
+    public DbSet<GuestNeedAssignment> GuestNeedAssignments => Set<GuestNeedAssignment>();
+
     protected override void OnModelCreating(ModelBuilder model)
     {
         var room = model.Entity<PlanRoom>();
@@ -43,6 +46,14 @@ public sealed class PlannerDbContext(DbContextOptions<PlannerDbContext> options)
         seats.Property(seat => seat.Id).ValueGeneratedNever();
         seats.HasIndex(seat => new { seat.TableId, seat.Number }).IsUnique();
         seats.ToTable("Seats", table => table.HasCheckConstraint("SeatNumber", "Number BETWEEN 1 AND 20"));
+
+        model.Entity<GuestNeed>().HasKey(need => need.Key);
+        var assignments = model.Entity<GuestNeedAssignment>();
+        assignments.HasKey(assignment => new { assignment.GuestId, assignment.NeedKey });
+        assignments.HasOne<Guest>().WithMany().HasForeignKey(assignment => assignment.GuestId)
+            .OnDelete(DeleteBehavior.Cascade);
+        assignments.HasOne<GuestNeed>().WithMany().HasForeignKey(assignment => assignment.NeedKey)
+            .OnDelete(DeleteBehavior.Restrict);
 
         var guests = model.Entity<Guest>();
         guests.Ignore(guest => guest.Appearance);

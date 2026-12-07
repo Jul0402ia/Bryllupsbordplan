@@ -8,11 +8,20 @@ public sealed record TableView(
     Guid Id, string Name, TableShape Shape, RoomPoint Position, string? Color, TableSize? Size, int SeatSpacingCm, int Rotation,
     FurnitureLayout Layout, IReadOnlyList<SeatView> Seats)
 {
+    public IReadOnlyList<NeedCount> Needs => Seats
+        .SelectMany(seat => seat.Guest?.Needs ?? [])
+        .GroupBy(need => need)
+        .OrderBy(group => group.Key, PlanSnapshot.NeedOrder)
+        .Select(group => new NeedCount(group.Key, group.Count()))
+        .ToArray();
+
     public int Capacity => Seats.Count;
     public int UsableSeats => Seats.Count(seat => seat.IsActive);
     public int Occupied => Seats.Count(seat => seat.Guest is not null);
     public int Available => UsableSeats - Occupied;
 }
+
+public sealed record NeedCount(string Label, int Count);
 
 public sealed record TableConnectionView(TableView First, TableView Second)
 {
@@ -29,7 +38,8 @@ public sealed record TableGroupView(
 }
 
 public sealed record GuestView(
-    Guid Id, string Name, Guid? SeatId, string? TableName, int? SeatNumber, GuestAppearance Appearance)
+    Guid Id, string Name, Guid? SeatId, string? TableName, int? SeatNumber, GuestAppearance Appearance,
+    IReadOnlyList<string> Needs)
 {
     public bool IsPlaced => SeatId.HasValue;
 }
@@ -44,9 +54,12 @@ public sealed record DecorationView(Guid Id, DecorationKind Kind, RoomPoint Posi
 
 public sealed record PlanSnapshot(
     IReadOnlyList<TableView> Tables, IReadOnlyList<GuestView> Guests, IReadOnlyList<TableGroupView> Groups,
-    RoomFloor Floor, IReadOnlyList<DecorationView> Decorations)
+    RoomFloor Floor, IReadOnlyList<DecorationView> Decorations, IReadOnlyList<string> GuestNeeds)
 {
-    public static PlanSnapshot Empty { get; } = new([], [], [], RoomFloor.White, []);
+    internal static StringComparer NeedOrder { get; } = StringComparer.Create(
+        System.Globalization.CultureInfo.GetCultureInfo("da-DK"), ignoreCase: true);
+
+    public static PlanSnapshot Empty { get; } = new([], [], [], RoomFloor.White, [], []);
 
     public PlanStatistics Statistics => new(
         Guests.Count, Guests.Count(guest => guest.IsPlaced), Tables.Count, Tables.Sum(table => table.UsableSeats));
@@ -56,11 +69,15 @@ public sealed record PlanSnapshot(
         var seatLocations = plan.Tables.SelectMany(table => table.Seats
             .Select(seat => (seat.Id, table.Name, seat.Number)))
             .ToDictionary(seat => seat.Id);
+        var labelsByKey = plan.Needs.ToDictionary(need => need.Key, need => need.Label);
+        var needsByGuest = plan.NeedAssignments.ToLookup(assignment => assignment.GuestId);
         var guests = plan.Guests.Select(guest =>
         {
+            var needs = needsByGuest[guest.Id].Select(assignment => labelsByKey[assignment.NeedKey])
+                .Order(NeedOrder).ToArray();
             if (guest.SeatId is Guid seatId && seatLocations.TryGetValue(seatId, out var seat))
-                return new GuestView(guest.Id, guest.Name, seatId, seat.Name, seat.Number, guest.Appearance);
-            return new GuestView(guest.Id, guest.Name, null, null, null, guest.Appearance);
+                return new GuestView(guest.Id, guest.Name, seatId, seat.Name, seat.Number, guest.Appearance, needs);
+            return new GuestView(guest.Id, guest.Name, null, null, null, guest.Appearance, needs);
         }).OrderBy(guest => guest.Name, StringComparer.Create(
             System.Globalization.CultureInfo.GetCultureInfo("da-DK"), ignoreCase: true)).ToArray();
         var occupants = guests.Where(guest => guest.SeatId.HasValue)
@@ -91,6 +108,7 @@ public sealed record PlanSnapshot(
         var decorations = plan.ActiveDecorations.OrderBy(decoration => decoration.Id).Select(decoration => new DecorationView(
             decoration.Id, decoration.Kind, new(decoration.X, decoration.Y), decoration.Rotation,
             decoration.Size)).ToArray();
-        return new PlanSnapshot(ordered, guests, groups, plan.Floor, decorations);
+        return new PlanSnapshot(ordered, guests, groups, plan.Floor, decorations,
+            labelsByKey.Values.Order(NeedOrder).ToArray());
     }
 }

@@ -21,8 +21,10 @@ public sealed class SqlitePlanStore(IDbContextFactory<PlannerDbContext> contextF
         var links = await db.TableLinks.AsNoTracking().ToArrayAsync();
         var room = await db.RoomSettings.AsNoTracking().SingleAsync();
         var decorations = await db.Decorations.AsNoTracking().ToArrayAsync();
+        var needs = await db.GuestNeeds.AsNoTracking().ToArrayAsync();
+        var assignments = await db.GuestNeedAssignments.AsNoTracking().ToArrayAsync();
         await transaction.CommitAsync();
-        return new SeatingPlan(tables, guests, links, room, decorations);
+        return new SeatingPlan(tables, guests, links, room, decorations, needs, assignments);
     }
 
     public async Task<SeatingPlan> UpdateAsync(Action<SeatingPlan> change)
@@ -36,7 +38,9 @@ public sealed class SqlitePlanStore(IDbContextFactory<PlannerDbContext> contextF
         var links = await db.TableLinks.ToArrayAsync();
         var room = await db.RoomSettings.SingleAsync();
         var decorations = await db.Decorations.ToArrayAsync();
-        var plan = new SeatingPlan(tables, guests, links, room, decorations);
+        var needs = await db.GuestNeeds.ToArrayAsync();
+        var assignments = await db.GuestNeedAssignments.ToArrayAsync();
+        var plan = new SeatingPlan(tables, guests, links, room, decorations, needs, assignments);
 
         change(plan);
 
@@ -45,6 +49,8 @@ public sealed class SqlitePlanStore(IDbContextFactory<PlannerDbContext> contextF
         Sync(db.Guests, guests, plan.Guests);
         Sync(db.TableLinks, links, plan.Links);
         Sync(db.Decorations, decorations, plan.Decorations);
+        Sync(db.GuestNeeds, needs, plan.Needs);
+        Sync(db.GuestNeedAssignments, assignments, plan.NeedAssignments);
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
         return plan;

@@ -14,6 +14,25 @@
             <Icon Name="trash" Size="16" /> Slet
         </button>
     </div>
+    <section class="table-needs" aria-label="Særlige behov ved bordet">
+        <strong>Særlige behov ved bordet</strong>
+        @{
+            var needs = Table.Needs;
+        }
+        @if (needs.Count == 0)
+        {
+            <p>Ingen registrerede behov ved bordet.</p>
+        }
+        else
+        {
+            <ul>
+                @foreach (var need in needs)
+                {
+                    <li>@need.Label · @need.Count @(need.Count == 1 ? "gæst" : "gæster")</li>
+                }
+            </ul>
+        }
+    </section>
     @foreach (var connection in Connections)
     {
         var neighbor = connection.Other(Table.Id);
