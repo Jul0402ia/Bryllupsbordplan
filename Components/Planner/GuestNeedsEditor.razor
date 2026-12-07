@@ -3,13 +3,30 @@
     @for (int index = 0; index < Draft.Count; index++)
     {
         int row = index;
+        string key = PlanNames.NormalizedInputKey(Draft[row].Label);
+        var existing = Options.FirstOrDefault(need => need.Key == key);
         <div class="guest-need-row">
             <input type="text" autocomplete="off" placeholder="Skriv et særligt behov"
-                   aria-label="Særligt behov @(row + 1)" @bind="Draft[row]" @bind:event="oninput" />
+                   aria-label="Særligt behov @(row + 1)" @bind:get="Draft[row].Label" @bind:set="label => Draft[row] = Draft[row] with { Label = label ?? string.Empty }"
+                   @bind:event="oninput" />
             <button type="button" class="icon-button" aria-label="Fjern særligt behov @(row + 1)"
                     title="Fjern behov" @onclick="() => Draft.RemoveAt(row)">
                 <Icon Name="close" Size="16" />
             </button>
+            @if (existing is not null)
+            {
+                var color = GuestNeedPalette.Get(existing.Color);
+                <span class="guest-need-existing-color">
+                    <i class="need-color-swatch" style="@GuestNeedPalette.Style(existing.Color)" aria-hidden="true"></i>
+                    @color.Name
+                </span>
+            }
+            else
+            {
+                <GuestNeedColorPicker Color="Draft[row].Color"
+                                      ColorChanged="color => Draft[row] = Draft[row] with { Color = color }"
+                                      Label="@($"Ringfarve for behov {row + 1}")" />
+            }
         </div>
     }
     <div class="guest-needs-actions">
@@ -20,24 +37,28 @@
                 <option value="" disabled>Vælg eksisterende behov</option>
                 @foreach (var option in Options)
                 {
-                    <option value="@option" disabled="@Draft.Contains(option)">@option</option>
+                    <option value="@option.Key" disabled="@HasDraftNeed(option.Key)">@option.Label</option>
                 }
             </select>
         }
-        <button type="button" class="button button-secondary" @onclick='() => Draft.Add("")'>
+        <button type="button" class="button button-secondary" @onclick='() => Draft.Add(new GuestNeedInput(""))'>
             <Icon Name="plus" Size="16" /> Nyt behov
         </button>
     </div>
 </fieldset>
 
 @code {
-    [Parameter, EditorRequired] public List<string> Draft { get; set; } = default!;
-    [Parameter, EditorRequired] public IReadOnlyList<string> Options { get; set; } = [];
+    [Parameter, EditorRequired] public List<GuestNeedInput> Draft { get; set; } = default!;
+    [Parameter, EditorRequired] public IReadOnlyList<GuestNeedView> Options { get; set; } = [];
     [Parameter] public bool Disabled { get; set; }
+
+    private bool HasDraftNeed(string key) =>
+        Draft.Any(need => PlanNames.NormalizedInputKey(need.Label) == key);
 
     private void AddExistingNeed(string? need)
     {
-        if (need is not null && Options.Contains(need) && !Draft.Contains(need))
-            Draft.Add(need);
+        if (Options.FirstOrDefault(option => option.Key == need) is { } existing
+            && !HasDraftNeed(existing.Key))
+            Draft.Add(new GuestNeedInput(existing.Label, existing.Color));
     }
 }

@@ -47,7 +47,9 @@ public sealed class PlannerDbContext(DbContextOptions<PlannerDbContext> options)
         seats.HasIndex(seat => new { seat.TableId, seat.Number }).IsUnique();
         seats.ToTable("Seats", table => table.HasCheckConstraint("SeatNumber", "Number BETWEEN 1 AND 20"));
 
-        model.Entity<GuestNeed>().HasKey(need => need.Key);
+        var needs = model.Entity<GuestNeed>();
+        needs.HasKey(need => need.Key);
+        needs.Property(need => need.Color).HasDefaultValue(GuestNeedColor.Brown);
         var assignments = model.Entity<GuestNeedAssignment>();
         assignments.HasKey(assignment => new { assignment.GuestId, assignment.NeedKey });
         assignments.HasOne<Guest>().WithMany().HasForeignKey(assignment => assignment.GuestId)

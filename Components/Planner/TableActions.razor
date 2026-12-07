@@ -28,7 +28,7 @@
             <ul>
                 @foreach (var need in needs)
                 {
-                    <li>@need.Label · @need.Count @(need.Count == 1 ? "gæst" : "gæster")</li>
+                    <li><i class="need-color-swatch" style="@GuestNeedPalette.Style(need.Color)" aria-hidden="true"></i>@need.Label · @need.Count @(need.Count == 1 ? "gæst" : "gæster")</li>
                 }
             </ul>
         }

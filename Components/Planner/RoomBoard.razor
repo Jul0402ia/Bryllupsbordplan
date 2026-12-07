@@ -84,7 +84,7 @@
                                                     <Avatar Appearance="guest.Appearance" />
                                                     @for (int ring = 1; ring <= guest.Needs.Count; ring++)
                                                     {
-                                                        <span class="seat-need-ring" style="--need-ring-index:@ring"></span>
+                                                        <span class="seat-need-ring" style="--need-ring-index:@ring;@GuestNeedPalette.Style(guest.Needs[ring - 1].Color)"></span>
                                                     }
                                                 </span>
                                                 <span class="seat-need-marker" aria-hidden="true">!</span>
@@ -143,7 +143,7 @@
     {
         var label = $"{table.Name}, stol {seat.Number} · {seat.Guest?.Name ?? "Ledig"}";
         return seat.Guest is { Needs.Count: > 0 } guest
-            ? $"{label}. Særlige behov: {string.Join(", ", guest.Needs)}"
+            ? $"{label}. Særlige behov: {guest.NeedsText}"
             : label;
     }
 }

@@ -55,6 +55,11 @@ namespace Bryllupsbordplan.Infrastructure.Migrations
                     b.Property<string>("Key")
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("Color")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(0);
+
                     b.Property<string>("Label")
                         .IsRequired()
                         .HasColumnType("TEXT");

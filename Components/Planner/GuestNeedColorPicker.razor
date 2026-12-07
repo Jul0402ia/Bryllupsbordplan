@@ -1,0 +1,16 @@
+<div class="guest-need-color-picker">
+    <i class="need-color-swatch" style="@GuestNeedPalette.Style(Color)" aria-hidden="true"></i>
+    <select class="need-select" aria-label="@Label" disabled="@Disabled" @bind:get="Color" @bind:set="color => ColorChanged.InvokeAsync(color)">
+        @foreach (var color in Enum.GetValues<GuestNeedColor>())
+        {
+            <option value="@color">@GuestNeedPalette.Get(color).Name</option>
+        }
+    </select>
+</div>
+
+@code {
+    [Parameter] public GuestNeedColor Color { get; set; }
+    [Parameter] public EventCallback<GuestNeedColor> ColorChanged { get; set; }
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public bool Disabled { get; set; }
+}

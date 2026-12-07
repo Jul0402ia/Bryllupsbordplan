@@ -9,7 +9,7 @@
             <span>@(Guest.IsPlaced ? $"{Guest.TableName} · Stol {Guest.SeatNumber}" : "Ikke placeret")</span>
             @if (Guest.Needs.Count > 0)
             {
-                <span class="guest-needs-text">Særlige behov: @string.Join(", ", Guest.Needs)</span>
+                <span class="guest-needs-text">Særlige behov: @Guest.NeedsText</span>
             }
         </span>
     </button>
@@ -38,5 +38,5 @@
         : $"{Guest.Name}, ikke placeret";
 
     private string Label => Guest.Needs.Count == 0 ? PlacementLabel
-        : $"{PlacementLabel}. Særlige behov: {string.Join(", ", Guest.Needs)}";
+        : $"{PlacementLabel}. Særlige behov: {Guest.NeedsText}";
 }
