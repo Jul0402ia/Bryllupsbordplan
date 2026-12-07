@@ -49,8 +49,8 @@ public sealed class SqlitePlanStore(IDbContextFactory<PlannerDbContext> contextF
         Sync(db.Guests, guests, plan.Guests);
         Sync(db.TableLinks, links, plan.Links);
         Sync(db.Decorations, decorations, plan.Decorations);
-        Sync(db.GuestNeeds, needs, plan.Needs);
         Sync(db.GuestNeedAssignments, assignments, plan.NeedAssignments);
+        Sync(db.GuestNeeds, needs, plan.Needs);
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
         return plan;

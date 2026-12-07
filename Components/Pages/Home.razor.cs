@@ -9,7 +9,7 @@ namespace Bryllupsbordplan.Components.Pages;
 
 public partial class Home : IAsyncDisposable
 {
-    private enum DialogKind { None, AddTable, EditTable, DeleteTable, JoinTables, AddDecoration, EditDecorationSize, PickAppearance, EditGuest, DeleteGuest, EditNeedColor }
+    private enum DialogKind { None, AddTable, EditTable, DeleteTable, JoinTables, AddDecoration, EditDecorationSize, PickAppearance, EditGuest, DeleteGuest, AddNeed, EditNeed, DeleteNeed }
 
     [Inject] private PlanService Plans { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
@@ -31,7 +31,8 @@ public partial class Home : IAsyncDisposable
     private GuestAppearance _newGuestAppearance;
     private readonly List<GuestNeedInput> _newGuestNeeds = [];
     private string _guestNeedFilter = "";
-    private string _needColorKey = "";
+    private GuestNeedView? _dialogNeed;
+    private string _draftNeedLabel = "";
     private GuestNeedColor _draftNeedColor;
     private List<GuestNeedInput> _draftGuestNeeds = [];
     private string? _guestFormError;
@@ -100,7 +101,9 @@ public partial class Home : IAsyncDisposable
         DialogKind.EditDecorationSize => "Angiv størrelse på buffetbordet",
         DialogKind.PickAppearance => "Vælg en emoji",
         DialogKind.EditGuest => "Rediger gæst",
-        DialogKind.EditNeedColor => "Rediger ringfarve",
+        DialogKind.AddNeed => "Tilføj et særligt behov",
+        DialogKind.EditNeed => "Rediger særligt behov",
+        DialogKind.DeleteNeed => "Slet særligt behov?",
         DialogKind.DeleteGuest => "Slet gæsten?",
         _ => ""
     };
@@ -206,7 +209,7 @@ public partial class Home : IAsyncDisposable
         _dialogGuest = guest;
         _draftName = guest.Name;
         _draftAppearance = guest.Appearance;
-        _draftGuestNeeds = guest.Needs.Select(need => new GuestNeedInput(need.Label, need.Color)).ToList();
+        _draftGuestNeeds = guest.Needs.Select(need => new GuestNeedInput(need.Label, need.Color, need.Key)).ToList();
         _dialog = DialogKind.EditGuest;
     }
 
@@ -221,6 +224,7 @@ public partial class Home : IAsyncDisposable
         _dialog = DialogKind.None;
         _dialogTable = null;
         _dialogGuest = null;
+        _dialogNeed = null;
         _sizedDecorationId = null;
         _dialogError = null;
         _removedSeats.Clear();
@@ -330,23 +334,27 @@ public partial class Home : IAsyncDisposable
     private static GuestNeedInput[] FilledNeeds(List<GuestNeedInput> draft) =>
         draft.Where(need => !string.IsNullOrWhiteSpace(need.Label)).ToArray();
 
-    private void OpenNeedColorEditor()
+    private void OpenNeedEditor(GuestNeedView? need = null)
     {
-        var need = _plan.GuestNeeds.FirstOrDefault(need => need.Key == _guestNeedFilter)
-            ?? _plan.GuestNeeds.FirstOrDefault();
-        if (need is null)
-            return;
-
-        _needColorKey = need.Key;
-        _draftNeedColor = need.Color;
-        _dialog = DialogKind.EditNeedColor;
+        _dialogNeed = need;
+        _draftNeedLabel = need?.Label ?? "";
+        _draftNeedColor = need?.Color ?? GuestNeedColor.Brown;
+        _dialog = need is null ? DialogKind.AddNeed : DialogKind.EditNeed;
     }
 
-    private void LoadNeedColor() =>
-        _draftNeedColor = _plan.GuestNeeds.First(need => need.Key == _needColorKey).Color;
+    private void OpenDeleteNeed(GuestNeedView need)
+    {
+        _dialogNeed = need;
+        _dialog = DialogKind.DeleteNeed;
+    }
 
-    private Task SaveNeedColorAsync() =>
-        ApplyDialogAsync(() => Plans.EditGuestNeedColorAsync(_needColorKey, _draftNeedColor));
+    private Task SaveNeedAsync() => _dialogNeed is { } need
+        ? ApplyDialogAsync(() => Plans.EditGuestNeedAsync(need.Key, _draftNeedLabel, _draftNeedColor))
+        : ApplyDialogAsync(() => Plans.AddGuestNeedAsync(_draftNeedLabel, _draftNeedColor));
+
+    private Task DeleteNeedAsync() => _dialogNeed is { } need
+        ? ApplyDialogAsync(() => Plans.DeleteGuestNeedAsync(need.Key))
+        : Task.CompletedTask;
 
     private Task SaveGuestAsync() => _dialogGuest is { } guest
         ? ApplyDialogAsync(() => Plans.EditGuestAsync(guest.Id, _draftName, _draftAppearance, FilledNeeds(_draftGuestNeeds)))
@@ -428,6 +436,8 @@ public partial class Home : IAsyncDisposable
         try
         {
             _plan = await change();
+            if (_guestNeedFilter.Length > 0 && !_plan.GuestNeeds.Any(need => need.Key == _guestNeedFilter))
+                _guestNeedFilter = "";
             _saveFailed = false;
             if (SelectedGuest is null)
                 _selectedGuestId = null;
