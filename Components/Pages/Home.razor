@@ -270,8 +270,6 @@
                 </div>
                 @if (_plan.GuestNeeds.Count > 0)
                 {
-                    <button class="button button-secondary edit-need-color" type="button" disabled="@Disabled"
-                            @onclick="OpenNeedColorEditor">Rediger ringfarve</button>
                     <label for="guest-need-filter">Filtrér efter behov</label>
                     <select id="guest-need-filter" class="need-select" @bind="_guestNeedFilter">
                         <option value="">Alle behov</option>
@@ -307,6 +305,38 @@
                                             <li><i class="need-color-swatch" style="@GuestNeedPalette.Style(need.Color)" aria-hidden="true"></i>@need.Label</li>
                                         }
                                     </ul>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+            <section class="guest-needs-section" aria-labelledby="needs-catalog-heading">
+                <div class="list-heading">
+                    <h3 id="needs-catalog-heading">Administrer særlige behov</h3>
+                </div>
+                <button class="button button-secondary add-catalog-need" type="button" disabled="@Disabled"
+                        @onclick="() => OpenNeedEditor()">
+                    <Icon Name="plus" Size="16" /> Tilføj behov
+                </button>
+                @if (_plan.GuestNeeds.Count > 0)
+                {
+                    <ul class="guest-list" aria-label="Oprettede særlige behov">
+                        @foreach (var need in _plan.GuestNeeds)
+                        {
+                            <li class="catalog-need-row" @key="need.Key">
+                                <i class="need-color-swatch" style="@GuestNeedPalette.Style(need.Color)" aria-hidden="true"></i>
+                                <div class="guest-info">
+                                    <strong>@need.Label</strong>
+                                    <span>@GuestNeedPalette.Get(need.Color).Name</span>
+                                </div>
+                                <div class="row-actions">
+                                    <button class="icon-button" type="button" disabled="@Disabled"
+                                            aria-label="Rediger behovet @need.Label" title="Rediger behov"
+                                            @onclick="() => OpenNeedEditor(need)"><Icon Name="edit" Size="16" /></button>
+                                    <button class="icon-button danger-quiet" type="button" disabled="@Disabled"
+                                            aria-label="Slet behovet @need.Label" title="Slet behov"
+                                            @onclick="() => OpenDeleteNeed(need)"><Icon Name="trash" Size="16" /></button>
                                 </div>
                             </li>
                         }
@@ -492,27 +522,41 @@
                 </div>
             </div>
         }
-        else if (_dialog == DialogKind.EditNeedColor)
+        else if (_dialog is DialogKind.AddNeed or DialogKind.EditNeed)
         {
-            <form class="editor" @onsubmit="SaveNeedColorAsync" @onsubmit:preventDefault>
-                <label for="need-color-edit">Særligt behov</label>
-                <select id="need-color-edit" disabled="@_busy" @bind="_needColorKey" @bind:after="LoadNeedColor">
-                    @foreach (var need in _plan.GuestNeeds)
-                    {
-                        <option value="@need.Key">@need.Label</option>
-                    }
-                </select>
+            <form class="editor" @onsubmit="SaveNeedAsync" @onsubmit:preventDefault>
+                <label for="need-label">Behovets navn</label>
+                <input id="need-label" type="text" autocomplete="off" disabled="@_busy"
+                       @bind="_draftNeedLabel" @bind:event="oninput" autofocus />
                 <GuestNeedColorPicker @bind-Color="_draftNeedColor" Label="Ringfarve" Disabled="_busy" />
-                <p>Farven gælder for alle gæster med det valgte behov.</p>
+                @if (_dialog == DialogKind.EditNeed)
+                {
+                    <p>Navn og farve opdateres hos alle gæster med behovet.</p>
+                }
                 @if (_dialogError is not null)
                 {
                     <p class="inline-error" role="alert">@_dialogError</p>
                 }
                 <div class="dialog-actions">
                     <button type="button" class="button button-secondary" disabled="@_busy" @onclick="CloseDialog">Annuller</button>
-                    <button type="submit" class="button button-primary" disabled="@_busy">Gem farve</button>
+                    <button type="submit" class="button button-primary" disabled="@_busy">Gem behov</button>
                 </div>
             </form>
+        }
+        else if (_dialog == DialogKind.DeleteNeed && _dialogNeed is { } need)
+        {
+            <div class="editor">
+                <p>Er du sikker på, at du vil slette <strong>“@need.Label”</strong>?</p>
+                <p>“@need.Label” fjernes fra alle gæster, der har behovet. Gæsterne og deres bordplaceringer bevares.</p>
+                @if (_dialogError is not null)
+                {
+                    <p class="inline-error" role="alert">@_dialogError</p>
+                }
+                <div class="dialog-actions">
+                    <button type="button" class="button button-secondary" autofocus disabled="@_busy" @onclick="CloseDialog">Annuller</button>
+                    <button type="button" class="button button-danger" disabled="@_busy" @onclick="DeleteNeedAsync">Slet behov</button>
+                </div>
+            </div>
         }
         else if (_dialog == DialogKind.EditGuest)
         {

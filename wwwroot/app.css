@@ -602,4 +602,9 @@ input::placeholder { color: #71685a; opacity: 1; }
 }
 .guest-need-labels { display: flex; flex-wrap: wrap; gap: 3px 8px; margin: 0; padding: 0; list-style: none; font-size: .8125rem; }
 .guest-need-labels li { overflow-wrap: anywhere; min-width: 0; }
-.edit-need-color { margin-bottom: 8px; }
+.add-catalog-need { margin-bottom: 8px; }
+.catalog-need-row {
+    display: flex; align-items: center; gap: 5px; padding: 5px;
+    min-width: 0; border: 1px solid var(--line); border-radius: 7px; background: var(--paper);
+}
+.catalog-need-row .guest-info { flex: 1 1 auto; }

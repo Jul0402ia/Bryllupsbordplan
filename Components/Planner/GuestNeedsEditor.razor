@@ -3,29 +3,42 @@
     @for (int index = 0; index < Draft.Count; index++)
     {
         int row = index;
-        string key = PlanNames.NormalizedInputKey(Draft[row].Label);
-        var existing = Options.FirstOrDefault(need => need.Key == key);
+        var draft = Draft[row];
+        var existing = draft.ExistingKey is { } key
+            ? Options.FirstOrDefault(need => need.Key == key)
+            : Options.FirstOrDefault(need => PlanNames.Key(need.Label) == PlanNames.NormalizedInputKey(draft.Label));
         <div class="guest-need-row">
-            <input type="text" autocomplete="off" placeholder="Skriv et særligt behov"
-                   aria-label="Særligt behov @(row + 1)" @bind:get="Draft[row].Label" @bind:set="label => Draft[row] = Draft[row] with { Label = label ?? string.Empty }"
-                   @bind:event="oninput" />
+            @if (draft.ExistingKey is null)
+            {
+                <input type="text" autocomplete="off" placeholder="Skriv et særligt behov"
+                       aria-label="Særligt behov @(row + 1)" @bind:get="Draft[row].Label"
+                       @bind:set="label => Draft[row] = Draft[row] with { Label = label ?? string.Empty }"
+                       @bind:event="oninput" />
+            }
+            else
+            {
+                <span class="guest-needs-text">@(existing?.Label ?? draft.Label)</span>
+            }
             <button type="button" class="icon-button" aria-label="Fjern særligt behov @(row + 1)"
-                    title="Fjern behov" @onclick="() => Draft.RemoveAt(row)">
+                    title="Fjern behov fra gæsten" @onclick="() => Draft.RemoveAt(row)">
                 <Icon Name="close" Size="16" />
             </button>
             @if (existing is not null)
             {
-                var color = GuestNeedPalette.Get(existing.Color);
                 <span class="guest-need-existing-color">
                     <i class="need-color-swatch" style="@GuestNeedPalette.Style(existing.Color)" aria-hidden="true"></i>
-                    @color.Name
+                    @GuestNeedPalette.Get(existing.Color).Name
                 </span>
             }
-            else
+            else if (draft.ExistingKey is null)
             {
                 <GuestNeedColorPicker Color="Draft[row].Color"
                                       ColorChanged="color => Draft[row] = Draft[row] with { Color = color }"
                                       Label="@($"Ringfarve for behov {row + 1}")" />
+            }
+            else
+            {
+                <span class="inline-error">Behovet er slettet. Fjern det fra formularen.</span>
             }
         </div>
     }
@@ -37,7 +50,7 @@
                 <option value="" disabled>Vælg eksisterende behov</option>
                 @foreach (var option in Options)
                 {
-                    <option value="@option.Key" disabled="@HasDraftNeed(option.Key)">@option.Label</option>
+                    <option value="@option.Key" disabled="@HasDraftNeed(option)">@option.Label</option>
                 }
             </select>
         }
@@ -52,13 +65,14 @@
     [Parameter, EditorRequired] public IReadOnlyList<GuestNeedView> Options { get; set; } = [];
     [Parameter] public bool Disabled { get; set; }
 
-    private bool HasDraftNeed(string key) =>
-        Draft.Any(need => PlanNames.NormalizedInputKey(need.Label) == key);
+    private bool HasDraftNeed(GuestNeedView option) =>
+        Draft.Any(need => need.ExistingKey == option.Key || (need.ExistingKey is null
+            && PlanNames.NormalizedInputKey(need.Label) == PlanNames.Key(option.Label)));
 
     private void AddExistingNeed(string? need)
     {
         if (Options.FirstOrDefault(option => option.Key == need) is { } existing
-            && !HasDraftNeed(existing.Key))
-            Draft.Add(new GuestNeedInput(existing.Label, existing.Color));
+            && !HasDraftNeed(existing))
+            Draft.Add(new GuestNeedInput(existing.Label, existing.Color, existing.Key));
     }
 }

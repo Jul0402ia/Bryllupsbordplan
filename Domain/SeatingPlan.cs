@@ -299,15 +299,53 @@ public sealed class SeatingPlan(
         _needAssignments.RemoveWhere(assignment => assignment.GuestId == id);
     }
 
-    public void EditGuestNeedColor(string key, GuestNeedColor color)
+    public void AddGuestNeed(string rawLabel, GuestNeedColor color)
     {
-        if (!_needs.TryGetValue(key, out var need))
-            throw new PlanRuleException("Det særlige behov findes ikke længere.");
-        need.ChangeColor(color);
+        var need = new GuestNeed(UniqueNeedLabel(rawLabel), color);
+        _needs.Add(need.Key, need);
     }
 
-    private static GuestNeed[] ParseNeeds(IReadOnlyList<GuestNeedInput> needs) =>
-        needs.Select(need => new GuestNeed(PlanNames.Need(need.Label), need.Color)).ToArray();
+    public void EditGuestNeed(string key, string rawLabel, GuestNeedColor color) =>
+        FindNeed(key).Edit(UniqueNeedLabel(rawLabel, key), color);
+
+    public void DeleteGuestNeed(string key)
+    {
+        FindNeed(key);
+        _needAssignments.RemoveWhere(assignment => assignment.NeedKey == key);
+        _needs.Remove(key);
+    }
+
+    private GuestNeed FindNeed(string key) => _needs.TryGetValue(key, out var need)
+        ? need
+        : throw new PlanRuleException("Det særlige behov findes ikke længere.");
+
+    private string UniqueNeedLabel(string rawLabel, string? editingKey = null)
+    {
+        string label = PlanNames.Need(rawLabel);
+        string labelKey = PlanNames.Key(label);
+        if (_needs.Values.Any(need => need.Key != editingKey && PlanNames.Key(need.Label) == labelKey))
+            throw new PlanRuleException("Der findes allerede et særligt behov med det navn.");
+        return label;
+    }
+
+    private GuestNeed[] ParseNeeds(IReadOnlyList<GuestNeedInput> inputs)
+    {
+        var byLabel = _needs.Values.ToDictionary(need => PlanNames.Key(need.Label));
+        return inputs.Select(input =>
+        {
+            if (input.ExistingKey is { } key)
+                return FindNeed(key);
+
+            string label = PlanNames.Need(input.Label);
+            string labelKey = PlanNames.Key(label);
+            if (!byLabel.TryGetValue(labelKey, out var need))
+            {
+                need = new GuestNeed(label, input.Color);
+                byLabel.Add(labelKey, need);
+            }
+            return need;
+        }).ToArray();
+    }
 
     private void SetGuestNeeds(Guid guestId, IReadOnlyList<GuestNeed> needs)
     {

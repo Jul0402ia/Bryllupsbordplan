@@ -64,8 +64,14 @@ public sealed class PlanService(IPlanStore store)
     public Task<PlanSnapshot> EditGuestAsync(Guid guestId, string name, GuestAppearance appearance, IReadOnlyList<GuestNeedInput>? needs = null) =>
         ChangeAsync(plan => plan.EditGuest(guestId, name, appearance, needs));
 
-    public Task<PlanSnapshot> EditGuestNeedColorAsync(string key, GuestNeedColor color) =>
-        ChangeAsync(plan => plan.EditGuestNeedColor(key, color));
+    public Task<PlanSnapshot> AddGuestNeedAsync(string label, GuestNeedColor color) =>
+        ChangeAsync(plan => plan.AddGuestNeed(label, color));
+
+    public Task<PlanSnapshot> EditGuestNeedAsync(string key, string label, GuestNeedColor color) =>
+        ChangeAsync(plan => plan.EditGuestNeed(key, label, color));
+
+    public Task<PlanSnapshot> DeleteGuestNeedAsync(string key) =>
+        ChangeAsync(plan => plan.DeleteGuestNeed(key));
 
     public Task<PlanSnapshot> DeleteGuestAsync(Guid guestId) =>
         ChangeAsync(plan => plan.DeleteGuest(guestId));
