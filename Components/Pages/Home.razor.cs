@@ -9,7 +9,7 @@ namespace Bryllupsbordplan.Components.Pages;
 
 public partial class Home : IAsyncDisposable
 {
-    private enum DialogKind { None, AddTable, EditTable, DeleteTable, JoinTables, AddDecoration, EditDecorationSize, PickAppearance, EditGuest, DeleteGuest }
+    private enum DialogKind { None, AddTable, EditTable, DeleteTable, JoinTables, AddDecoration, EditDecorationSize, PickAppearance, EditGuest, DeleteGuest, EditNeedColor }
 
     [Inject] private PlanService Plans { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
@@ -29,9 +29,11 @@ public partial class Home : IAsyncDisposable
     private Guid? _selectedGuestId;
     private string _newGuestName = "";
     private GuestAppearance _newGuestAppearance;
-    private readonly List<string> _newGuestNeeds = [];
+    private readonly List<GuestNeedInput> _newGuestNeeds = [];
     private string _guestNeedFilter = "";
-    private List<string> _draftGuestNeeds = [];
+    private string _needColorKey = "";
+    private GuestNeedColor _draftNeedColor;
+    private List<GuestNeedInput> _draftGuestNeeds = [];
     private string? _guestFormError;
     private string? _notice;
     private string? _dialogError;
@@ -98,6 +100,7 @@ public partial class Home : IAsyncDisposable
         DialogKind.EditDecorationSize => "Angiv størrelse på buffetbordet",
         DialogKind.PickAppearance => "Vælg en emoji",
         DialogKind.EditGuest => "Rediger gæst",
+        DialogKind.EditNeedColor => "Rediger ringfarve",
         DialogKind.DeleteGuest => "Slet gæsten?",
         _ => ""
     };
@@ -203,7 +206,7 @@ public partial class Home : IAsyncDisposable
         _dialogGuest = guest;
         _draftName = guest.Name;
         _draftAppearance = guest.Appearance;
-        _draftGuestNeeds = [.. guest.Needs];
+        _draftGuestNeeds = guest.Needs.Select(need => new GuestNeedInput(need.Label, need.Color)).ToList();
         _dialog = DialogKind.EditGuest;
     }
 
@@ -324,8 +327,26 @@ public partial class Home : IAsyncDisposable
         ? $"Stol {seat.Number}, optaget af {guest.Name}"
         : $"Stol {seat.Number}, {(seat.IsActive ? "ledig" : "skjult ved samlingen")}";
 
-    private static string[] FilledNeeds(List<string> draft) =>
-        draft.Where(need => !string.IsNullOrWhiteSpace(need)).ToArray();
+    private static GuestNeedInput[] FilledNeeds(List<GuestNeedInput> draft) =>
+        draft.Where(need => !string.IsNullOrWhiteSpace(need.Label)).ToArray();
+
+    private void OpenNeedColorEditor()
+    {
+        var need = _plan.GuestNeeds.FirstOrDefault(need => need.Key == _guestNeedFilter)
+            ?? _plan.GuestNeeds.FirstOrDefault();
+        if (need is null)
+            return;
+
+        _needColorKey = need.Key;
+        _draftNeedColor = need.Color;
+        _dialog = DialogKind.EditNeedColor;
+    }
+
+    private void LoadNeedColor() =>
+        _draftNeedColor = _plan.GuestNeeds.First(need => need.Key == _needColorKey).Color;
+
+    private Task SaveNeedColorAsync() =>
+        ApplyDialogAsync(() => Plans.EditGuestNeedColorAsync(_needColorKey, _draftNeedColor));
 
     private Task SaveGuestAsync() => _dialogGuest is { } guest
         ? ApplyDialogAsync(() => Plans.EditGuestAsync(guest.Id, _draftName, _draftAppearance, FilledNeeds(_draftGuestNeeds)))

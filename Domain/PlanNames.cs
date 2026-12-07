@@ -44,9 +44,13 @@ internal static partial class PlanNames
 
     internal static string Key(string name) => name.ToUpperInvariant().Normalize();
 
+    internal static string NormalizedInputKey(string input) => Key(NormalizeInput(input));
+
+    private static string NormalizeInput(string? input) => Spaces().Replace(input ?? string.Empty, " ").Trim().Normalize();
+
     private static string Clean(string input, int limit, string message)
     {
-        string name = Spaces().Replace(input ?? string.Empty, " ").Trim().Normalize();
+        string name = NormalizeInput(input);
         if (name.Length == 0 || new StringInfo(name).LengthInTextElements > limit)
             throw new PlanRuleException(message);
         return name;

@@ -118,7 +118,7 @@
                             <span>Vælg en stol til <strong>@selected.Name</strong></span>
                             @if (selected.Needs.Count > 0)
                             {
-                                <span class="guest-needs-text">Særlige behov: @string.Join(", ", selected.Needs)</span>
+                                <span class="guest-needs-text">Særlige behov: @selected.NeedsText</span>
                             }
                             <button type="button" class="icon-button" aria-label="Fravælg gæst" title="Fravælg gæst"
                                     @onclick="() => _selectedGuestId = null"><Icon Name="close" Size="15" /></button>
@@ -270,18 +270,20 @@
                 </div>
                 @if (_plan.GuestNeeds.Count > 0)
                 {
+                    <button class="button button-secondary edit-need-color" type="button" disabled="@Disabled"
+                            @onclick="OpenNeedColorEditor">Rediger ringfarve</button>
                     <label for="guest-need-filter">Filtrér efter behov</label>
                     <select id="guest-need-filter" class="need-select" @bind="_guestNeedFilter">
                         <option value="">Alle behov</option>
                         @foreach (var need in _plan.GuestNeeds)
                         {
-                            <option value="@need">@need</option>
+                            <option value="@need.Key">@need.Label</option>
                         }
                     </select>
                 }
                 @{
                     var guestsWithNeeds = _plan.Guests.Where(guest => guest.Needs.Count > 0
-                        && (_guestNeedFilter.Length == 0 || guest.Needs.Contains(_guestNeedFilter))).ToArray();
+                        && (_guestNeedFilter.Length == 0 || guest.Needs.Any(need => need.Key == _guestNeedFilter))).ToArray();
                 }
                 @if (guestsWithNeeds.Length == 0)
                 {
@@ -299,7 +301,12 @@
                                 <div class="guest-info">
                                     <strong>@guest.Name</strong>
                                     <span>@(guest.IsPlaced ? $"{guest.TableName} · Stol {guest.SeatNumber}" : "Ikke placeret")</span>
-                                    <span>@string.Join(", ", guest.Needs)</span>
+                                    <ul class="guest-need-labels">
+                                        @foreach (var need in guest.Needs)
+                                        {
+                                            <li><i class="need-color-swatch" style="@GuestNeedPalette.Style(need.Color)" aria-hidden="true"></i>@need.Label</li>
+                                        }
+                                    </ul>
                                 </div>
                             </li>
                         }
@@ -484,6 +491,28 @@
                     </button>
                 </div>
             </div>
+        }
+        else if (_dialog == DialogKind.EditNeedColor)
+        {
+            <form class="editor" @onsubmit="SaveNeedColorAsync" @onsubmit:preventDefault>
+                <label for="need-color-edit">Særligt behov</label>
+                <select id="need-color-edit" disabled="@_busy" @bind="_needColorKey" @bind:after="LoadNeedColor">
+                    @foreach (var need in _plan.GuestNeeds)
+                    {
+                        <option value="@need.Key">@need.Label</option>
+                    }
+                </select>
+                <GuestNeedColorPicker @bind-Color="_draftNeedColor" Label="Ringfarve" Disabled="_busy" />
+                <p>Farven gælder for alle gæster med det valgte behov.</p>
+                @if (_dialogError is not null)
+                {
+                    <p class="inline-error" role="alert">@_dialogError</p>
+                }
+                <div class="dialog-actions">
+                    <button type="button" class="button button-secondary" disabled="@_busy" @onclick="CloseDialog">Annuller</button>
+                    <button type="submit" class="button button-primary" disabled="@_busy">Gem farve</button>
+                </div>
+            </form>
         }
         else if (_dialog == DialogKind.EditGuest)
         {

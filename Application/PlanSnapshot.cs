@@ -11,8 +11,8 @@ public sealed record TableView(
     public IReadOnlyList<NeedCount> Needs => Seats
         .SelectMany(seat => seat.Guest?.Needs ?? [])
         .GroupBy(need => need)
-        .OrderBy(group => group.Key, PlanSnapshot.NeedOrder)
-        .Select(group => new NeedCount(group.Key, group.Count()))
+        .OrderBy(group => group.Key.Label, PlanSnapshot.NeedOrder)
+        .Select(group => new NeedCount(group.Key.Label, group.Key.Color, group.Count()))
         .ToArray();
 
     public int Capacity => Seats.Count;
@@ -21,7 +21,9 @@ public sealed record TableView(
     public int Available => UsableSeats - Occupied;
 }
 
-public sealed record NeedCount(string Label, int Count);
+public sealed record NeedCount(string Label, GuestNeedColor Color, int Count);
+
+public sealed record GuestNeedView(string Key, string Label, GuestNeedColor Color);
 
 public sealed record TableConnectionView(TableView First, TableView Second)
 {
@@ -39,9 +41,10 @@ public sealed record TableGroupView(
 
 public sealed record GuestView(
     Guid Id, string Name, Guid? SeatId, string? TableName, int? SeatNumber, GuestAppearance Appearance,
-    IReadOnlyList<string> Needs)
+    IReadOnlyList<GuestNeedView> Needs)
 {
     public bool IsPlaced => SeatId.HasValue;
+    public string NeedsText => string.Join(", ", Needs.Select(need => need.Label));
 }
 
 public sealed record PlanStatistics(int Guests, int Placed, int Tables, int Seats)
@@ -54,7 +57,7 @@ public sealed record DecorationView(Guid Id, DecorationKind Kind, RoomPoint Posi
 
 public sealed record PlanSnapshot(
     IReadOnlyList<TableView> Tables, IReadOnlyList<GuestView> Guests, IReadOnlyList<TableGroupView> Groups,
-    RoomFloor Floor, IReadOnlyList<DecorationView> Decorations, IReadOnlyList<string> GuestNeeds)
+    RoomFloor Floor, IReadOnlyList<DecorationView> Decorations, IReadOnlyList<GuestNeedView> GuestNeeds)
 {
     internal static StringComparer NeedOrder { get; } = StringComparer.Create(
         System.Globalization.CultureInfo.GetCultureInfo("da-DK"), ignoreCase: true);
@@ -69,12 +72,12 @@ public sealed record PlanSnapshot(
         var seatLocations = plan.Tables.SelectMany(table => table.Seats
             .Select(seat => (seat.Id, table.Name, seat.Number)))
             .ToDictionary(seat => seat.Id);
-        var labelsByKey = plan.Needs.ToDictionary(need => need.Key, need => need.Label);
+        var needsByKey = plan.Needs.ToDictionary(need => need.Key, need => new GuestNeedView(need.Key, need.Label, need.Color));
         var needsByGuest = plan.NeedAssignments.ToLookup(assignment => assignment.GuestId);
         var guests = plan.Guests.Select(guest =>
         {
-            var needs = needsByGuest[guest.Id].Select(assignment => labelsByKey[assignment.NeedKey])
-                .Order(NeedOrder).ToArray();
+            var needs = needsByGuest[guest.Id].Select(assignment => needsByKey[assignment.NeedKey])
+                .OrderBy(need => need.Label, NeedOrder).ToArray();
             if (guest.SeatId is Guid seatId && seatLocations.TryGetValue(seatId, out var seat))
                 return new GuestView(guest.Id, guest.Name, seatId, seat.Name, seat.Number, guest.Appearance, needs);
             return new GuestView(guest.Id, guest.Name, null, null, null, guest.Appearance, needs);
@@ -109,6 +112,6 @@ public sealed record PlanSnapshot(
             decoration.Id, decoration.Kind, new(decoration.X, decoration.Y), decoration.Rotation,
             decoration.Size)).ToArray();
         return new PlanSnapshot(ordered, guests, groups, plan.Floor, decorations,
-            labelsByKey.Values.Order(NeedOrder).ToArray());
+            needsByKey.Values.OrderBy(need => need.Label, NeedOrder).ToArray());
     }
 }

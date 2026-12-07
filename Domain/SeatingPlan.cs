@@ -276,14 +276,14 @@ public sealed class SeatingPlan(
         _tables.Remove(table);
     }
 
-    public void AddGuest(string rawName, GuestAppearance appearance = default, IReadOnlyList<string>? needs = null)
+    public void AddGuest(string rawName, GuestAppearance appearance = default, IReadOnlyList<GuestNeedInput>? needs = null)
     {
         var guest = new Guest(UniqueGuestName(rawName), appearance);
         SetGuestNeeds(guest.Id, ParseNeeds(needs ?? []));
         _guests.Add(guest);
     }
 
-    public void EditGuest(Guid id, string rawName, GuestAppearance appearance, IReadOnlyList<string>? needs = null)
+    public void EditGuest(Guid id, string rawName, GuestAppearance appearance, IReadOnlyList<GuestNeedInput>? needs = null)
     {
         var guest = FindGuest(id);
         var name = UniqueGuestName(rawName, id);
@@ -299,8 +299,15 @@ public sealed class SeatingPlan(
         _needAssignments.RemoveWhere(assignment => assignment.GuestId == id);
     }
 
-    private static GuestNeed[] ParseNeeds(IReadOnlyList<string> labels) =>
-        labels.Select(label => new GuestNeed(PlanNames.Need(label))).ToArray();
+    public void EditGuestNeedColor(string key, GuestNeedColor color)
+    {
+        if (!_needs.TryGetValue(key, out var need))
+            throw new PlanRuleException("Det særlige behov findes ikke længere.");
+        need.ChangeColor(color);
+    }
+
+    private static GuestNeed[] ParseNeeds(IReadOnlyList<GuestNeedInput> needs) =>
+        needs.Select(need => new GuestNeed(PlanNames.Need(need.Label), need.Color)).ToArray();
 
     private void SetGuestNeeds(Guid guestId, IReadOnlyList<GuestNeed> needs)
     {
