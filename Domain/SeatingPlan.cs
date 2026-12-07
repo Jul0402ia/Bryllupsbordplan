@@ -107,7 +107,14 @@ public sealed partial class SeatingPlan(
         if (capacity != table.Seats.Count || size != table.Size || spacing != table.SeatSpacingCm)
         {
             var seats = table.PlanSeats(capacity, removedSeats);
-            var resized = ResizeGroup(GroupContaining(id), GroupTable.Capture(table, seats, size, spacing));
+            bool keepAngles = capacity == table.Seats.Count;
+            var part = GroupTable.Capture(table, seats, size, spacing, keepAngles);
+            if (keepAngles && seats.Any(seat => seat.EdgeAngle.HasValue) && RoomGeometry.ChairsOverlap(part.Furniture))
+            {
+                keepAngles = false;
+                part = GroupTable.Capture(table, seats, size, spacing, useSavedAngles: false);
+            }
+            var resized = ResizeGroup(GroupContaining(id), part);
             var position = resized.Fit(resized.Anchor);
             if (spacing != table.SeatSpacingCm && size == table.Size && resized.Tables.Count > 1
                 && position != resized.Anchor)
@@ -115,6 +122,11 @@ public sealed partial class SeatingPlan(
             if (resized.CoveredSeats().Overlaps(occupied))
                 throw new PlanRuleException("Ændringen vil dække en optaget stol. Flyt gæsten, og prøv igen.");
 
+            if (!keepAngles)
+            {
+                foreach (var seat in seats)
+                    seat.SetEdgeAngle(null);
+            }
             table.SetSeats(seats);
             resized.MoveTo(position);
         }

@@ -50,9 +50,14 @@ internal sealed record GroupTable(
 
     internal static GroupTable Capture(PlanTable table) => Capture(table, table.Seats, table.Size, table.SeatSpacingCm);
 
-    internal static GroupTable Capture(PlanTable table, IReadOnlyList<Seat> seats, TableSize? size, int seatSpacingCm) =>
-        new(table, seats.OrderBy(seat => seat.Number).ToArray(), size, seatSpacingCm,
-            RoomGeometry.Layout(table.Shape, seats.Count, size, table.Rotation, seatSpacingCm), new(table.X, table.Y), table.Rotation);
+    internal static GroupTable Capture(PlanTable table, IReadOnlyList<Seat> seats, TableSize? size, int seatSpacingCm,
+        bool useSavedAngles = true)
+    {
+        var ordered = seats.OrderBy(seat => seat.Number).ToArray();
+        return new(table, ordered, size, seatSpacingCm,
+            RoomGeometry.Layout(table.Shape, ordered, size, table.Rotation, seatSpacingCm, useSavedAngles),
+            new(table.X, table.Y), table.Rotation);
+    }
 
     internal GroupTable Shift(RoomPoint delta) => this with { Position = Position + delta };
 
@@ -63,7 +68,7 @@ internal sealed record GroupTable(
         {
             Position = pivot + (Position - pivot).TurnRight(),
             Rotation = turn,
-            Furniture = RoomGeometry.Layout(Table.Shape, Seats.Count, Size, turn, SeatSpacingCm)
+            Furniture = RoomGeometry.Layout(Table.Shape, Seats, Size, turn, SeatSpacingCm)
         };
     }
 

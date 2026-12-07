@@ -9,6 +9,11 @@
                 disabled="@Disabled" @onclick="() => Rotate.InvokeAsync(Table.Id)">
             <Icon Name="rotate" Size="16" /> Drej 90°
         </button>
+        @if (Table.Layout.ChairAngles is not null)
+        {
+            <button type="button" class="button button-secondary" popovertarget="@Id" popovertargetaction="hide"
+                    disabled="@Disabled" @onclick="() => MoveChairs.InvokeAsync(Table.Id)">Flyt stole</button>
+        }
         <button type="button" class="button button-secondary danger-quiet" popovertarget="@Id" popovertargetaction="hide"
                 disabled="@Disabled" @onclick="() => Delete.InvokeAsync(Table)">
             <Icon Name="trash" Size="16" /> Slet
@@ -56,6 +61,7 @@
     [Parameter, EditorRequired] public IReadOnlyList<TableConnectionView> Connections { get; set; } = [];
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public EventCallback<TableView> Edit { get; set; }
+    [Parameter] public EventCallback<Guid> MoveChairs { get; set; }
     [Parameter] public EventCallback<Guid> Rotate { get; set; }
     [Parameter] public EventCallback<TableView> Delete { get; set; }
     [Parameter] public EventCallback<TableConnectionView> Split { get; set; }

@@ -68,15 +68,24 @@
                                     </span>
                                 </button>
                                 <TableActions Id="@actionsId" Table="table" Connections="connections" Disabled="Disabled"
-                                              Edit="EditTable" Delete="DeleteTable" Rotate="RotateTable" Split="SplitConnection" />
-                                @foreach (var seat in table.Seats.Where(seat => seat.IsActive))
+                                              Edit="EditTable" Delete="DeleteTable" Rotate="RotateTable" Split="SplitConnection" MoveChairs="MoveChairs" />
+                                @for (int index = 0; index < table.Seats.Count; index++)
                                 {
+                                    var seat = table.Seats[index];
+                                    if (!seat.IsActive)
+                                        continue;
+
+                                    bool movingChair = table.Id == ChairTableId && table.Layout.ChairAngles is not null;
+                                    var path = movingChair ? RoomGeometry.GetChairPath(table.Layout, table.Position, table.Rotation, index) : null;
                                     <button @key="seat.Id" type="button" disabled="@Disabled"
                                             class="@SeatClass(seat)" data-seat-id="@seat.Id"
                                             data-seat-occupied="@(seat.Guest is null ? "false" : "true")"
-                                            data-drag-guest="@seat.Guest?.Id" data-guest-name="@seat.Guest?.Name"
+                                            data-drag-guest="@(movingChair ? null : seat.Guest?.Id)" data-guest-name="@seat.Guest?.Name"
+                                            data-chair-path="@(path is null ? null : System.Text.Json.JsonSerializer.Serialize(path))"
+                                            data-chair-angle="@(table.Layout.ChairAngles is { } angles ? Number(angles[index]) : null)"
+                                            aria-describedby="@(movingChair ? "chair-movement-hint" : null)"
                                             title="@SeatLabel(table, seat)" aria-label="@SeatLabel(table, seat)"
-                                            style="@SeatStyle(seat)" @onclick="() => PickSeat.InvokeAsync(seat)">
+                                            style="@SeatStyle(seat)" @onclick="() => movingChair ? Task.CompletedTask : PickSeat.InvokeAsync(seat)">
                                         @if (seat.Guest is { } guest)
                                         {
                                             @if (guest.Needs.Count > 0)
@@ -120,6 +129,8 @@
     [Parameter] public EventCallback<Guid> RotateDecoration { get; set; }
     [Parameter] public EventCallback<Guid> DeleteDecoration { get; set; }
     [Parameter] public RoomFloor Floor { get; set; }
+    [Parameter] public Guid? ChairTableId { get; set; }
+    [Parameter] public EventCallback<Guid> MoveChairs { get; set; }
     [Parameter] public Guid? SelectedGuestId { get; set; }
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public EventCallback<TableView> EditTable { get; set; }

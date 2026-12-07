@@ -28,7 +28,7 @@ public sealed class PlanTable
         Shape = shape;
         Edit(name, color, size, seatSpacingCm);
         SetSeats(PlanSeats(capacity, new HashSet<Guid>()));
-        SetPosition(RoomGeometry.Fit(position, RoomGeometry.Layout(Shape, capacity, size, Rotation, seatSpacingCm)), Rotation);
+        SetPosition(RoomGeometry.Fit(position, RoomGeometry.Layout(Shape, _seats, size, Rotation, seatSpacingCm)), Rotation);
     }
 
     internal void Edit(string name, string? color, TableSize? size, int seatSpacingCm)
@@ -89,6 +89,9 @@ public sealed class Seat
     public Guid Id { get; private set; }
     public Guid TableId { get; private set; }
     public int Number { get; private set; }
+    public double? EdgeAngle { get; private set; }
+
+    internal void SetEdgeAngle(double? angle) => EdgeAngle = angle;
 
     private Seat() { }
 
