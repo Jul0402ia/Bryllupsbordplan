@@ -67,8 +67,11 @@ public sealed partial class SeatingPlan(
         if (!Enum.IsDefined(shape))
             throw new PlanRuleException("Vælg en bordform.");
 
+        if (shape == TableShape.Oval && size is null)
+            throw new PlanRuleException("Angiv længde og bredde for det ovale bord.");
+
         int spacing = size is null ? RoomGeometry.MinimumSeatSpacingCm : seatSpacingCm;
-        capacity = size is { } dimensions ? RoomGeometry.SeatCapacity(shape, dimensions, spacing) : capacity;
+        capacity = size is { } dimensions ? RoomGeometry.MeasuredSeatCount(shape, dimensions, spacing, capacity) : capacity;
         CheckCapacity(capacity);
         string name = UniqueTableName(rawName);
         _tables.Add(new PlanTable(name, shape, capacity, RoomGeometry.StartingPosition(_tables.Count),
@@ -84,7 +87,7 @@ public sealed partial class SeatingPlan(
         color = CheckColor(color);
         size ??= table.Size;
         int spacing = size is null ? RoomGeometry.MinimumSeatSpacingCm : seatSpacingCm ?? table.SeatSpacingCm;
-        capacity = size is { } dimensions ? RoomGeometry.SeatCapacity(table.Shape, dimensions, spacing) : capacity;
+        capacity = size is { } dimensions ? RoomGeometry.MeasuredSeatCount(table.Shape, dimensions, spacing, capacity) : capacity;
         CheckCapacity(capacity);
 
         var occupied = _guests.Where(guest => guest.SeatId.HasValue)
@@ -194,7 +197,7 @@ public sealed partial class SeatingPlan(
 
         var movingPart = moving.Tables.Single(part => part.Table.Id == request.MovingTableId);
         var targetPart = target.Tables.Single(part => part.Table.Id == request.TargetTableId);
-        if (movingPart.Table.Shape == TableShape.Round || targetPart.Table.Shape == TableShape.Round)
+        if (!RoomGeometry.HasStraightEdges(movingPart.Table.Shape) || !RoomGeometry.HasStraightEdges(targetPart.Table.Shape))
             throw new PlanRuleException("Firkantede og rektangulære borde kan sættes sammen.");
 
         var shift = request.Position - movingPart.Position;

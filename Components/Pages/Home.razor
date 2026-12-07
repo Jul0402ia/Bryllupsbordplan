@@ -423,7 +423,7 @@
                                    placeholder="@SeatSpacingHint" @bind="_draftLength" @bind:event="oninput"
                                    @bind:after="ResetSeatSelection" />
                         </div>
-                        @if (_draftShape == TableShape.Rectangle)
+                        @if (RoomGeometry.HasTwoDimensions(_draftShape))
                         {
                             <div>
                                 <label for="table-width">Bredde (cm)</label>
@@ -438,7 +438,19 @@
                            aria-describedby="table-seat-spacing-help" @bind="_draftSeatSpacing" @bind:event="oninput"
                            @bind:after="ResetSeatSelection" />
                     <small class="field-help" id="table-seat-spacing-help">Mindst @MinimumSeatSpacing cm. Gælder kun dette bord.</small>
-                    @if (CalculatedCapacity is int count)
+                    @if (_draftShape == TableShape.Oval)
+                    {
+                        var maximum = MaximumMeasuredCapacity;
+                        <label for="table-capacity">Antal stole</label>
+                        <input id="table-capacity" type="number" min="1" max="@maximum" step="1" inputmode="numeric"
+                               value="@_draftCapacity" @oninput="CapacityChanged" aria-describedby="seat-range" />
+                        <small class="field-help" id="seat-range" aria-live="polite">
+                            @(maximum is int limit
+                                ? $"Med de valgte mål er der plads til højst {limit} {(limit == 1 ? "stol" : "stole")}."
+                                : "Angiv bordets mål og bordkant pr. gæst for at se, hvor mange stole der er plads til.")
+                        </small>
+                    }
+                    else if (MaximumMeasuredCapacity is int count)
                     {
                         <small class="field-help" aria-live="polite">Plads til @count @(count == 1 ? "stol" : "stole")</small>
                     }

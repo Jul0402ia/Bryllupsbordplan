@@ -19,6 +19,7 @@ internal static class TableVisuals
     {
         TableShape.Square => "#D7CDEB",
         TableShape.Rectangle => "#EFC9CD",
+        TableShape.Oval => "#F4E9D1",
         _ => "#C7DCBF"
     };
 

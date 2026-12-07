@@ -73,18 +73,27 @@ public partial class Home : IAsyncDisposable
         ? Math.Max(0, table.Capacity - capacity)
         : 0;
 
-    private int? CalculatedCapacity
+    private int? MaximumMeasuredCapacity
     {
         get
         {
-            if (!_useMeasurements)
-                return TryReadCapacity(out int count) && count is >= 1 and <= SeatingPlan.MaxSeatsPerTable ? count : null;
-
-            if (!TryReadSize(out var size) || !TryReadSeatSpacing(out int spacing))
+            if (!_useMeasurements || !TryReadSize(out var size) || !TryReadSeatSpacing(out int spacing))
                 return null;
 
             try { return RoomGeometry.SeatCapacity(_draftShape, size, spacing); }
             catch (PlanRuleException) { return null; }
+        }
+    }
+
+    private int? CalculatedCapacity
+    {
+        get
+        {
+            if (_useMeasurements && _draftShape != TableShape.Oval)
+                return MaximumMeasuredCapacity;
+
+            int? maximum = _useMeasurements ? MaximumMeasuredCapacity : SeatingPlan.MaxSeatsPerTable;
+            return TryReadCapacity(out int count) && count >= 1 && count <= maximum ? count : null;
         }
     }
 
@@ -149,6 +158,7 @@ public partial class Home : IAsyncDisposable
     {
         _draftName = "";
         _draftShape = TableShape.Round;
+        _draftCapacity = "";
         _draftColor = null;
         _draftLength = "";
         _draftWidth = "";
@@ -248,7 +258,7 @@ public partial class Home : IAsyncDisposable
             return false;
 
         int width = length;
-        if (_draftShape == TableShape.Rectangle
+        if (RoomGeometry.HasTwoDimensions(_draftShape)
             && !int.TryParse(_draftWidth, NumberStyles.None, CultureInfo.InvariantCulture, out width))
             return false;
 
@@ -291,7 +301,8 @@ public partial class Home : IAsyncDisposable
                 return;
             }
 
-            try { capacity = RoomGeometry.SeatCapacity(_draftShape, measured, spacing); }
+            TryReadCapacity(out int requested);
+            try { capacity = RoomGeometry.MeasuredSeatCount(_draftShape, measured, spacing, requested); }
             catch (PlanRuleException exception) { _dialogError = exception.Message; return; }
             size = measured;
         }
@@ -308,7 +319,7 @@ public partial class Home : IAsyncDisposable
         }
         else if (size is { } dimensions)
         {
-            await ApplyDialogAsync(() => Plans.AddTableAsync(_draftName, _draftShape, dimensions, _draftColor, spacing));
+            await ApplyDialogAsync(() => Plans.AddTableAsync(_draftName, _draftShape, dimensions, _draftColor, spacing, capacity));
         }
     }
 
@@ -461,6 +472,7 @@ public partial class Home : IAsyncDisposable
     {
         TableShape.Round => "Rundt",
         TableShape.Square => "Firkantet",
+        TableShape.Oval => "Ovalt",
         _ => "Rektangulært"
     };
 

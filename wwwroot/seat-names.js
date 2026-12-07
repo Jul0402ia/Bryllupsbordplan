@@ -10,6 +10,10 @@ function centerBox(x, y, width, height) {
 }
 
 function overlaps(a, b) {
+    if (b.oval) {
+        const [dx, dy] = labelOffset(a, b.x + b.width / 2, b.y + b.height / 2);
+        return Math.hypot(dx / (b.width / 2 + 3), dy / (b.height / 2 + 3)) < 1;
+    }
     if (b.radius) {
         const [dx, dy] = labelOffset(a, b.x + b.width / 2, b.y + b.height / 2);
         return Math.hypot(dx, dy) < b.radius + 3;
@@ -115,6 +119,7 @@ function layoutNames(room, roomWidth, roomHeight) {
         const tabletop = centerBox(x, y, tableWidth, tableHeight);
         if (table.classList.contains("shape-round"))
             tabletop.radius = tableWidth / 2;
+        tabletop.oval = table.classList.contains("shape-oval");
         obstacles.push(tabletop);
 
         for (const button of table.querySelectorAll("[data-seat-id]")) {
